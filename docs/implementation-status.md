@@ -1,63 +1,54 @@
-# 実装状況
+# Implementation status
 
-更新日: 2026-12-30
+Updated: 2026-12-30.
 
-Rust 1.101.0でビルドできる開発版を実装した。
-POSIX互換、zsh形式の条件式と配列、安全な常用シェルという要件は維持するが、全体の完了条件には達していない。
+A development version builds with Rust 1.101.0. POSIX compatibility, zsh-style conditions and arrays, and secure daily use remain required, but the overall acceptance criteria have not been met.
 
-## 動作を確認した範囲
+## Verified scope
 
-| 分類 | 実装と検証 |
+| Category | Implemented and tested behavior |
 |---|---|
-| 実行 | 外部コマンド、引数、引用符、変数、export、readonly、unset、cd、pwd、exec、終了状態 |
-| 制御 | AND/OR、if、case、for、while/until、関数、グループ、サブシェル |
-| 入出力 | パイプ、リダイレクト、記述子複製、here-document、コマンド置換 |
-| オプション | nounset、noglob、errexit、pipefailの基本動作 |
-| zsh拡張 | 1始まりと負の添字、要素0の参照と代入拒否、配列展開、スライス、連想配列の基本操作 |
-| 条件式 | 文字列、glob、基本的なファイル判定、数値比較、論理演算、短絡評価、POSIX正規表現とMATCH/match |
-| 対話 | 行編集、基本補完、メモリ内履歴、bracketed paste、前景ジョブ、中断、停止と再開 |
-| 環境の説明 | 継承と手入力、明示的に読み込んだファイル、direnvによる変更の出所。説明画面では値を伏せる |
-| direnv | JSON差分の明示同期、解除、任意ヘルパーによるファイル経路、内容の表示とエディタ起動 |
+| Execution | External commands, arguments, quoting, variables, export, readonly, unset, cd, pwd, exec, exit status |
+| Control flow | AND/OR, if, case, for, while/until, functions, groups, subshells |
+| I/O | Pipelines, redirections, descriptor duplication, here-documents, command substitution |
+| Options | Basic nounset, noglob, errexit, and pipefail behavior |
+| zsh extensions | One-based and negative indices, index-zero reads and rejected assignments, array expansion, slices, basic associative arrays |
+| Conditions | Strings, glob patterns, basic file predicates, numeric comparisons, logical operations, short-circuiting, POSIX regex and MATCH/match |
+| Interactive use | Line editing, basic completion, in-memory history, bracketed paste, foreground jobs, interruption, suspension and resumption |
+| Environment explanation | Sources for inherited values, user assignments, explicitly loaded files, and direnv changes; values redacted in explanations |
+| direnv | Explicit JSON synchronization, unloading, optional helper-based file paths, file display and editor launch |
 
-これらはテストした入力についての記録であり、各機能の全仕様を網羅したことを意味しない。
+These entries describe tested inputs, not exhaustive coverage of each feature's specification.
 
-## 未完了の必須項目
+## Outstanding requirements
 
-POSIXでは、条項単位の完全な対応表とテストが残っている。
-特にエイリアス、trap、getopts、起動オプションの組み合わせ、ENVの起動処理、パラメーター展開の全演算子、算術の全演算子、バックスラッシュとIFSの境界条件、非UTF-8のバイト列を含む処理は未完了。
-関数や特殊組み込みへの前置代入、read、cdの論理パス、エラー後の継続規則にも追加の適合検証が必要となる。
+POSIX work includes the complete clause matrix and corresponding tests. Aliases, trap, getopts, combined invocation options, ENV startup processing, all parameter and arithmetic operators, backslash and IFS edge cases, and non-UTF-8 byte handling are incomplete. Prefix assignments for functions and special built-ins, read, logical cd paths, and error-continuation rules need further conformance checks.
 
-未設定と空文字は区別する。`export X`・`readonly X`は未設定状態を維持し、属性一覧では代入を付けずに出力する。未設定のexport変数は子プロセスへ渡さず、後から値を設定するとexport属性が適用される。この範囲は回帰テストで検証済み。
+Unset and empty values are distinct. `export X` and `readonly X` preserve the unset state and list it without an assignment. Exported unset variables are omitted from child environments; assigning a value later retains the export attribute. Regression tests cover this behavior.
 
-zsh拡張では、拡張glob、すべてのファイル条件、配列の添字フラグとスライス代入、特殊パラメーターとの連動、正規表現のmbegin/mendと完全な捕捉数対応が残る。
-配列と`[[ ... ]]`の実装済み部分をzsh全体との互換性とは呼ばない。
+Required zsh extension work includes extended globbing, all file predicates, array subscript flags and slice assignment, special-parameter interactions, regex mbegin/mend, and complete capture-count handling. Implemented arrays and `[[ ... ]]` do not establish general zsh compatibility.
 
-常用機能では、安全な永続設定編集、起動設定の読み込み、永続履歴の明示的な有効化、direnvのプロンプト前同期、すべてのジョブ終了パターンの検証が残っている。
-ファイル単位の出所を記録するが、設定行番号と以前の値の表示は未実装。
+Daily-use work includes safe persistent configuration editing, startup configuration, explicit opt-in persistent history, pre-prompt direnv synchronization, and validation of all job termination patterns. File-level provenance is recorded, but assignment line numbers and previous-value display are not implemented.
 
-## 検証の内容
+## Validation
 
-`cargo test`では、構文解析の異常入力生成テスト、シェルの実行テスト、direnvの統合テストを実行する。
-構文解析テストは6,400個の決定的に生成した入力でpanicしないことを確認する。
-zshとの比較はインストール済みのzsh 5.9.1を`-f`で起動し、個人設定を無効にして行った。
-direnvの統合テストは2.37.1を使い、許可情報も一時ディレクトリに分離している。
+`cargo test` runs generated malformed-parser inputs, shell execution tests, and direnv integration tests. Parser coverage includes 6,400 deterministically generated inputs checked for panics. Differential tests use installed zsh 5.9.1 with `-f` to disable personal startup files. direnv tests use version 2.37.1 with authorization data isolated in temporary directories.
 
-PTYテストではCtrl-C、Ctrl-Z、bg、fg、端末の復帰、bracketed pasteの内容がEnter前に実行されないことを確認する。
-POSIX適合試験全体、長期間の常用検証、外部によるセキュリティ監査は未実施。
+PTY tests cover Ctrl-C, Ctrl-Z, bg, fg, terminal recovery, and pasted content remaining unexecuted until Enter. Full POSIX conformance testing, extended daily-use evaluation, and an external security audit have not been performed.
 
-レビューで見つかった右辺の二重実行、記述子の消失、readの先読み、execの継続、書き込みエラー時のpanicには、再現テストと修正を追加した。
+Review findings resulted in fixes and regression tests for duplicate right-hand-side evaluation, lost descriptors, read-ahead in read, exec continuing instead of replacing the process, and panics on write failures.
 
-## 次の実装順
+## Next steps
 
-1. POSIXの条項別対応表を完成させ、未実装と不一致をテストで固定する。
-2. 展開、起動処理、特殊組み込みの順に不足を実装する。
-3. zshの条件式と配列の対応表を広げ、比較テストで差を解消する。
-4. 設定管理と自動direnv連携を実装し、常用前のチェックポイントを満たす。
+1. Complete the POSIX clause matrix and capture missing or mismatched behavior in tests.
+2. Complete expansion, startup processing, and special built-ins.
+3. Expand the zsh conditions/arrays matrix and resolve differences with comparison tests.
+4. Implement configuration management and automatic direnv integration, then satisfy daily-use checkpoints.
 
-途中の実装が動くことと、要件全体を達成したことを分けて進捗を管理する。
+Working increments and completion of all requirements are tracked separately.
 
-### 前置代入の追加検証
+## Prefix assignment verification
 
-連続代入は先の値を後の右辺から参照できる。通常引数は前置代入の適用前に展開する。通常コマンドの一時代入は、成功時・失敗時とも値、export/readonly属性、設定元を復元する。追記・配列添字・重複する代入先・属性だけの変数を回帰テストに含めた。スカラーの評価順序はbashのPOSIXモードとも比較した。dashは環境にないため未検証。
+Later assignment right-hand sides can see earlier assignments. Ordinary command arguments expand before prefix assignments take effect. Temporary assignments for ordinary commands restore values, export/readonly attributes, and source metadata after success or failure. Regression cases include append syntax, array indices, repeated target names, and attribute-only variables. Scalar evaluation order was also compared with Bash POSIX mode. dash was unavailable and was not tested.
 
-検証：テスト44件、fmt、Clippy、releaseビルド、PTY試験。リダイレクトとの評価順序、特殊組み込みや関数の細則を含む全適合確認は未完了。
+Validation: 44 tests, fmt, Clippy, release build, and PTY tests passed. Complete verification of redirection ordering and special-built-in/function details remains outstanding.

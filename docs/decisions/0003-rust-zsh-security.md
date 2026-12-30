@@ -1,26 +1,19 @@
-# ADR-0003: Rustで実装し、zsh形式の拡張と防御策を追加する
+# ADR-0003: Use Rust with zsh-style extensions and defensive behavior
 
-日付: 2026-12-30
+Date: 2026-12-30.
 
-状態: 採用済み。実装は進行中。
+Status: accepted; implementation in progress.
 
-## 要件
+## Requirements
 
-ユーザーはPOSIX互換を必須とし、`[[ ... ]]`と配列をzshと同じにすること、セキュリティを重視すること、最新のRustで実装することを指定した。
+The user requires POSIX compatibility, zsh-compatible `[[ ... ]]` and arrays, a security-conscious shell, and implementation in the latest Rust version.
 
-## 判断
+## Decision
 
-Rust 1.101.0を固定して実装する。
-通常の文字列の展開はPOSIXの規則に従い、追加する条件式と配列はzshの既定動作を基準とする。
-`KSH_ARRAYS`などの互換オプションは基準にしない。
-配列は1始まりとし、負の添字、引用時の結合、連想配列を含めて比較テストする。
+Pin Rust 1.101.0. Ordinary scalar expansion follows POSIX; additional conditions and arrays follow zsh defaults rather than compatibility options such as `KSH_ARRAYS`. Arrays are one-based, with comparison tests for negative indices, joining under quoting, and associative arrays.
 
-Rustのメモリ安全性だけで安全なシェルとは判断しない。
-設定の実行境界、秘密値を含む診断、出力失敗、プロセスと端末の管理を実装とテストの対象にする。
-標準のevalなどを禁止してPOSIX互換性を失う方式は採らない。
+Rust's memory safety alone does not make a shell secure. Test configuration execution boundaries, secret-bearing diagnostics, output failures, process management, and terminal handling. Do not disable standard mechanisms such as eval in a way that breaks POSIX compatibility.
 
-## 現時点の制約
+## Current limitations
 
-Linuxで実装と検証を開始した。
-全POSIX機能と全zsh拡張は未実装で、既定シェルに切り替える完了条件を満たしていない。
-[実装状況](../implementation-status.md)と[セキュリティ方針](../security.md)で、動作確認済みの範囲と残る課題を管理する。
+Implementation and validation started on Linux. Full POSIX support and the required zsh extensions are incomplete, so the criteria for switching to a default shell are not met. Track verified behavior and remaining work in the [implementation status](../implementation-status.md) and [security policy](../security.md).

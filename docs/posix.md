@@ -1,56 +1,56 @@
-# POSIX 互換方針
+# POSIX compatibility policy
 
-更新日: 2026-12-30 / POSIX 互換は必須要件。実装は進行中で、適合確認は未完了。
+Updated: 2026-12-30. POSIX compatibility is mandatory. Implementation is in progress; conformance verification is incomplete.
 
-## 基準と範囲
+## Baseline and scope
 
-設計上の基準を POSIX.1-2024（The Open Group Base Specifications Issue 8）とする。対象は Shell Command Language、`sh` の起動・実行仕様、およびシェルに関わるユーティリティの仕様。対話入力とスクリプトを同じ標準の評価規則で扱う。
+The design baseline is POSIX.1-2024 (The Open Group Base Specifications Issue 8), covering the Shell Command Language, `sh` invocation and execution, and applicable shell utilities. Interactive commands and scripts share the same standard evaluation rules.
 
-OS 全体の POSIX 適合や認証取得を目標とするものではない。外部の `awk`、`sed` などをすべて自作する必要はなく、実行環境に必要なユーティリティを明記する。シェルの状態を操作する機能や特殊組み込みはシェル内に実装する。対象 OS と標準のオプション機能は T01 で対応表にする。
+This is not a project to certify an entire operating system. External utilities such as `awk` and `sed` need not be reimplemented; required runtime utilities will be documented. Shell-state operations and special built-ins belong inside the shell. T01 will map supported operating systems and optional standard features.
 
-### 対応項目
+### Coverage categories
 
-以下は作業分類であり、規格の全項目を置き換える一覧ではない。T01 で規範本文と個別ユーティリティ仕様から条項別の対応表を作り、漏れを管理する。
+This is a planning taxonomy, not a substitute for the full standard. T01 must produce a clause-by-clause matrix from the normative text and utility specifications.
 
-| 分類 | 主な対象 |
+| Category | Scope |
 |---|---|
-| 入力・文法 | トークン認識、引用符、コメント、予約語、エイリアス、継続行、構文エラー |
-| 展開 | チルダ、パラメーター、コマンド置換、算術、IFS による分割、パス名展開、引用符除去 |
-| 制御構造 | リスト、AND/OR、パイプ、非同期実行、if、case、for、while、until、関数、グループ、サブシェル |
-| 入出力 | here-document、記述子複製・クローズ、読み書き、追記、リダイレクト順序と失敗 |
-| 環境と状態 | 前置代入、export、readonly、unset、位置・特殊パラメーター、サブシェルの状態分離 |
-| 組み込み等 | 特殊組み込みの全体、cd、pwd、read、command、getopts、alias、unalias、umask、wait、jobs などの該当仕様 |
-| 実行制御 | PATH 探索、終了状態、trap、シグナル、set のオプション、errexit の例外、ジョブ制御 |
-| 起動 | ファイル、標準入力、`-c`、`-s`、`-i`、位置引数、ENV、対話と非対話の差 |
-| 実行環境 | ロケール、パターン、端末条件、資源制限、実装定義事項 |
+| Input and grammar | Token recognition, quoting, comments, reserved words, aliases, line continuation, syntax errors |
+| Expansion | Tilde, parameters, command substitution, arithmetic, IFS splitting, pathname expansion, quote removal |
+| Control structures | Lists, AND/OR, pipelines, asynchronous execution, if, case, for, while, until, functions, groups, subshells |
+| I/O | Here-documents, descriptor duplication and closure, input/output, append, redirection order and failures |
+| Environment and state | Prefix assignments, export, readonly, unset, positional and special parameters, subshell isolation |
+| Built-ins and utilities | All special built-ins and applicable specifications for cd, pwd, read, command, getopts, alias, unalias, umask, wait, jobs, and others |
+| Execution control | PATH lookup, exit status, trap, signals, set options, errexit exceptions, job control |
+| Invocation | Files, standard input, `-c`, `-s`, `-i`, positional arguments, ENV, interactive/non-interactive differences |
+| Execution environment | Locales, patterns, terminal conditions, resource limits, implementation-defined behavior |
 
-Issue 8 に含まれる `pipefail` や dollar-single-quotes なども条項表で確認し、古い sh 実装の機能集合をそのまま対象範囲としない。
+Issue 8 features such as `pipefail` and dollar-single-quotes must be checked in the matrix. The feature set of an older sh implementation is not the scope definition.
 
-zsh形式の`[[ ... ]]`と配列も必須要件に追加した。通常の文字列の展開はPOSIXに保ち、追加機能の意味論をzshに合わせる。
+zsh-style `[[ ... ]]` and arrays are also mandatory. Ordinary scalar expansion remains POSIX-based; additional syntax follows zsh semantics.
 
-## 拡張との境界
+## Extension boundaries
 
-- 標準文法と意味論を既定とする。互換モードを選ばないと標準のスクリプトが動かない設計にはしない。
-- `bosh-env` のような独自機能は追加コマンドとして提供し、標準の `env` や `export` の意味・出力を上書きしない。
-- 環境の出所記録は観測情報とし、変数の値、スコープ、readonly、終了状態、サブシェル分離を変えない。
-- 対話用の個人設定と direnv 連携は非対話実行に自動で持ち込まない。標準が要求する起動処理は維持する。
-- direnv の自動同期は有効化した対話セッションのプロンプト前で行う。`cd` やリストの実行順を変更せず、同一入力内の同期は明示コマンドで行う。
-- Bash 独自構文を解釈するためにスクリプトを自動的に Bash へ渡さない。Bash が必要な場合は明示的に起動する。
+- Standard syntax and semantics are the default, without requiring a compatibility mode.
+- Extensions such as `bosh-env` are additional commands; they do not replace standard `env` or `export` semantics or output.
+- Provenance is observational metadata. It must not alter values, scope, readonly behavior, exit status, or subshell isolation.
+- Personal interactive configuration and automatic direnv integration must not leak into non-interactive execution. Required standard startup behavior still applies.
+- Planned automatic direnv synchronization runs before the prompt in explicitly enabled interactive sessions. It does not alter `cd` or list evaluation; synchronization within one input requires an explicit command.
+- Scripts are not silently delegated to Bash to interpret Bash-specific syntax. Invoke Bash explicitly when needed.
 
-## 互換性の検証
+## Verification
 
-条項別の対応表に「規格の参照先、必須／オプション、実装状態、テスト ID、環境条件、既知の差」を記録する。テストの期待値は標準を根拠とし、dash や Bash の POSIX モードは補助的な比較対象にする。比較する版も固定する。
+The clause matrix must record the normative reference, mandatory/optional status, implementation state, test ID, environment conditions, and known differences. Expected behavior comes from the standard; versioned dash and Bash POSIX-mode comparisons provide supporting evidence.
 
-規格が未規定・実装定義・未定義とする挙動を、特定シェルへの一致だけで不合格としない。実装定義事項は bosh の選択を文書化する。環境依存の失敗と実装不備を区別する。
+Do not reject behavior merely because it differs from one shell where the standard leaves behavior unspecified, undefined, or implementation-defined. Document bosh's implementation-defined choices and distinguish environmental failures from implementation defects.
 
-検証では標準出力・標準エラー・終了コード・副作用・親子の環境を比較する。対話動作は PTY、非対話はファイル・標準入力・`-c` で確認する。環境追跡の有無でも標準動作が変わらないことを確かめる。
+Compare stdout, stderr, exit status, side effects, and parent/child environments. Test interactive behavior through a PTY and non-interactive behavior through files, stdin, and `-c`. Verify that enabling provenance does not change standard behavior.
 
-開発途中の未対応項目は公開してよいが、必須項目が残る状態を POSIX 互換の完成版とは呼ばない。外部テストスイートはライセンスと対象版を確認して採用し、それだけを適合の証明としない。
+Development versions may publish unsupported items, but must not claim completed POSIX compatibility while mandatory items remain. Check licenses and target versions before adopting external suites; passing them alone does not establish conformance.
 
-## 規範資料
+## Normative references
 
 - [POSIX.1-2024 Shell Command Language](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html)
 - [POSIX.1-2024 sh](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sh.html)
-- [The Open Group による仕様の概要](https://www.unix.org/overview.html)
+- [The Open Group specification overview](https://www.unix.org/overview.html)
 
-今回の資料確認では規範本文の Web 取得に失敗したため、細かな条項の突き合わせは T01 で原文を取得して行う。上の分類を規範本文の確認済み一覧とは扱わない。
+Attempts to retrieve the normative text through the web tool failed during initial research. T01 must obtain the original text and complete detailed clause verification. The categories above are not a verified exhaustive checklist.

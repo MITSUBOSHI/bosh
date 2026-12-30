@@ -1,287 +1,287 @@
-# bosh 実装計画
+# bosh implementation plan
 
-作成日: 2026-12-30 / 状態: 実装中。全体の完了条件は未達
+Created: 2026-12-30. Status: implementation in progress; overall acceptance criteria are not yet met.
 
-## 進め方
+## Approach
 
-[設計書](../design.md)、[POSIX 互換方針](../posix.md)、[環境変数設計](../environment.md) を対象とする。実装言語はRust 1.101.0、初期対象はLinux。以下の変更対象は論理モジュール名。ビルドは`cargo build --release --locked`、検証は`cargo test --locked`、`cargo clippy --locked --all-targets -- -D warnings`、`python3 scripts/test_pty.py`を使う。現在の達成範囲は[実装状況](../implementation-status.md)を参照。
+Implement the [design](../design.md), [POSIX policy](../posix.md), and [environment design](../environment.md) in Rust 1.101.0, initially on Linux. Targets below are logical modules. Build with `cargo build --release --locked`; validate with `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings`, and `python3 scripts/test_pty.py`. See the [implementation status](../implementation-status.md) for current coverage.
 
-各タスクは単独で検証可能な単位とし、複数セッションを要する場合は着手時に分割する。全ての実装タスクで、変更した仕様の文書更新と、その機能に対応する検証を行う。初期の実行基盤から環境ストアを使用する。
+Each task must be independently verifiable. Split tasks that require multiple sessions when starting them. Every implementation change includes documentation and relevant validation. Use the environment store from the initial execution core onward.
 
-## 依存関係
+## Dependencies
 
 ```text
-T01 方針・基盤 → T02 direnv 調査
-T01 → T03 外部実行 → T04 環境の説明 → T05 設定管理
-T03 → T06 端末制御 → T07 パイプ → T08 コマンド構文
-T06・T08 → T09 ジョブ制御
-T06 → T10 行編集 → T11 履歴・補完
-T02・T04・T06・T08 → T12 direnv 差分
-T02・T12 → T13 ファイル追跡 → T14 ファイル確認・編集
-T08 → T16 展開 → T17 制御構造 → T18 組み込み → T19 起動仕様
-T05・T09・T11・T14・T19 → T20 POSIX 検証
-T04・T08 → T21 zsh拡張
-T20・T21 → T22 防御と検証 → T15 常用検証
+T01 Foundation -> T02 direnv feasibility
+T01 -> T03 Execution -> T04 Environment explanation -> T05 Configuration
+T03 -> T06 Terminal control -> T07 Pipelines -> T08 Command syntax
+T06 + T08 -> T09 Job control
+T06 -> T10 Editing -> T11 History/completion
+T02 + T04 + T06 + T08 -> T12 direnv differences
+T02 + T12 -> T13 File tracing -> T14 File inspection/editing
+T08 -> T16 Expansion -> T17 Control structures -> T18 Built-ins -> T19 Invocation
+T05 + T09 + T11 + T14 + T19 -> T20 POSIX verification
+T04 + T08 -> T21 zsh extensions
+T20 + T21 -> T22 Hardening/validation -> T15 Daily-use evaluation
 ```
 
-最初に T02 で主要な不確実性を調べる。T03〜T05 で環境を説明できる小さなシェルを作り、T06〜T11 で対話操作を揃える。その後 direnv を統合する。T16〜T19 で標準言語の対応を完成させ、T20 の適合確認後に T15 を実施する。番号は既存タスクの参照を維持する識別子で、実行順は依存関係に従う。調査結果により順序を見直す場合は根拠も記録する。
+Investigate major uncertainty in T02 first. T03–T05 establish an explainable environment, T06–T11 add interactive operations, and subsequent work integrates direnv. T16–T19 complete the standard language before T20 conformance checks and T15 daily-use evaluation. IDs are stable references, not execution order. Record reasons for dependency changes.
 
-## タスク
+## Tasks
 
-### T01: 実装方針と検証基盤を決める
+### T01: Establish implementation and validation foundations
 
-依存: なし / 規模: 小 / 対象: 設計、ビルド設定、テスト基盤。
+Dependencies: none. Size: small. Targets: design, build configuration, test infrastructure.
 
-- [ ] 対象 OS、実装言語、行編集の依存ライブラリを理由付きで決める。
-- [ ] POSIX.1-2024 の規範本文を取得し、言語・sh・関連ユーティリティの条項別対応表と実装定義事項を作る。
-- [ ] ビルド・単体テスト・PTY テストの実行方法を定義する。
+- [ ] Choose and justify the OS, language, and line-editing dependency.
+- [ ] Obtain POSIX.1-2024 normative text and create a clause matrix for the language, sh, and relevant utilities, including implementation-defined choices.
+- [ ] Define build, unit-test, and PTY-test commands.
 
-検証: 最小実行ファイルのビルドと起動、PTY から入出力できることを確認。必須項目とオプションを区別し、全必須項目に実装タスクを割り当てる。
+Validation: build and run a minimal executable and verify PTY I/O. Distinguish mandatory and optional requirements and assign every mandatory item to an implementation task.
 
-### T02: direnv の差分と読み込み経路を実証する
+### T02: Demonstrate direnv differences and load-path observation
 
-依存: T01 / 規模: 中 / 対象: 独立した調査用 fixture、連携試作、調査結果。
+Dependencies: T01. Size: medium. Targets: isolated fixtures, integration prototype, findings.
 
-- [ ] 対応する direnv バージョンを記録し、JSON の追加・変更・空文字・削除・失敗時の出力を確認する。
-- [ ] `.envrc → dotenv .env` と追加設定の読み込みを、通常動作を壊さず観測できるか検証する。
-- [ ] ファイル確認、変数帰属、行番号それぞれの対応範囲と代替案を記録する。
+- [ ] Record supported versions and verify JSON additions, changes, empty values, removals, and failure output.
+- [ ] Observe `.envrc -> dotenv .env` and additional loads without changing normal behavior.
+- [ ] Document coverage and alternatives for files, variable attribution, and line numbers separately.
 
-検証: 許可済み／未許可、複数ファイル、存在しない任意ファイル、直接 source、途中失敗、同値代入を fixture で比較する。通常の direnv と環境結果・副作用の実行回数が一致すること。追跡不可なら T13 の実現方式を改訂し、要件未達を明示する。
+Validation: compare authorized/unauthorized configurations, multiple files, missing optional files, direct source, partial failure, and same-value assignments. Environment results and side-effect counts must match ordinary direnv. If tracing is infeasible, revise T13 and explicitly mark the unmet requirement.
 
-### チェックポイント A: 方針の根拠が揃った
+### Checkpoint A: Evidence supports the approach
 
-互換範囲と実装基盤が明確で、direnv の観測可能な範囲が資料ではなく試作で確認されている。実現不能な項目を完了扱いにしない。
+Compatibility scope and implementation foundations are defined; observable direnv coverage is demonstrated by a prototype. Do not mark infeasible requirements complete.
 
-### T03: コマンドを起動して戻れる
+### T03: Execute commands and return control
 
-依存: T01 / 規模: 中 / 対象: 最小パーサー、実行器、環境ストア。
+Dependencies: T01. Size: medium. Targets: minimal parser, evaluator, environment store.
 
-- [ ] コマンド、引数、引用符・エスケープを解釈し、PATH または明示パスから起動する。
-- [ ] 継承環境をストアに取り込み、`cd`・`pwd`・`exit` と終了コードを扱う。
-- [ ] コマンド不在・実行不可・起動失敗を区別し、入力へ戻る。
+- [ ] Parse commands, arguments, quoting, and escaping; execute through PATH or explicit paths.
+- [ ] Import inherited state and support cd, pwd, exit, and exit status.
+- [ ] Distinguish missing commands, non-executable files, and launch failures; return to input where appropriate.
 
-検証: 引数・環境・作業場所を出力する補助プログラムで、空文字や空白を含む引数を比較する。終了済み子プロセスが残らないことを確認する。
+Validation: helper programs expose arguments, environment, and directory, including empty/space-containing arguments. Check for unreaped children.
 
-### T04: 環境を変更し、その由来を確認する
+### T04: Change and explain the environment
 
-依存: T03 / 規模: 中 / 対象: 環境ストア、変更イベント、組み込み。
+Dependencies: T03. Size: medium. Targets: environment store, change events, built-ins.
 
-- [ ] 変数、export、unset、単一コマンドの環境指定を実装し、未設定と空文字を区別する。未設定と空文字・属性だけの宣言は実装済み。連続代入の評価と失敗時の一時環境復元も実装済み。リダイレクトとの順序と特殊組み込みの細則は残課題。
-- [ ] 継承・手入力と変更順を explain / history 相当の操作で確認する。
-- [ ] 独自表示の値非表示、履歴上限、コマンド種別ごとの前置代入の存続規則を実装する。
+- [ ] Implement variables, export, unset, and command-local environments, distinguishing unset and empty values. Attribute-only declarations, sequential assignment evaluation, and temporary-state restoration after failure are implemented. Redirection ordering and special-built-in details remain.
+- [ ] Explain inheritance, user changes, and change order through explain/history operations.
+- [ ] Implement redaction, bounded history, and assignment lifetime rules for each command category.
 
-検証: 状態遷移を単体テストし、子プロセスに公開される値を確認する。テスト用秘密値が説明画面や診断ログに出ないことを確認する。
+Validation: test state transitions and child exports. Test secrets must not appear in explanation output or diagnostics.
 
-### T05: 起動設定を読み込み、永続設定を管理する
+### T05: Load startup configuration and manage persistent settings
 
-依存: T04 / 規模: 中 / 対象: 設定ローダー、編集処理、出所情報。
+Dependencies: T04. Size: medium. Targets: loader, editing, provenance.
 
-- [ ] 設定形式、読み込み順、セッション設定との優先関係を定義する。
-- [ ] 設定ファイルと位置を記録し、永続設定を明示操作で変更・削除できる。
-- [ ] 不正設定、同時編集、保存失敗で既存設定を破損しない。
+- [ ] Define format, load order, and precedence relative to session settings.
+- [ ] Record files and positions; support explicit persistent changes and removal.
+- [ ] Preserve existing configuration on invalid syntax, concurrent edits, or save failure.
 
-検証: 一時ディレクトリを HOME/XDG 設定として起動し、再起動後の値と出所を確認する。既存のユーザー設定は変更しない。
+Validation: use temporary HOME/XDG settings and verify values and provenance after restart without modifying personal configuration.
 
-### チェックポイント B: 最小シェルと環境説明
+### Checkpoint B: Minimal execution and environment explanation
 
-外部コマンドを動かし、設定 → 手入力 → 子プロセスへの引き継ぎを説明できる。値を保持するコードと由来を記録するコードが別々に更新されないことをレビューする。
+Run external programs and explain configuration, user overrides, and child inheritance. Review that value and provenance updates cannot drift apart.
 
-### T06: 前景プロセスと端末を安全に制御する
+### T06: Control foreground processes and terminals safely
 
-依存: T03 / 規模: 中 / 対象: プロセスグループ、シグナル、端末管理。
+Dependencies: T03. Size: medium. Targets: process groups, signals, terminal management.
 
-- [ ] Ctrl-C は前景処理を中断し、bosh は次の入力を受け付ける。
-- [ ] 対話プログラムに端末を渡し、終了後に制御権と端末状態を回収する。
-- [ ] 入力中の Ctrl-C、EOF、子プロセスの異常終了を処理する。
+- [ ] Interrupt foreground work with Ctrl-C while allowing subsequent input.
+- [ ] Transfer terminal ownership to interactive programs and recover ownership and terminal state afterward.
+- [ ] Handle input-time Ctrl-C, EOF, and abnormal child termination.
 
-検証: PTY でシグナルと端末状態を確認し、実端末で vim・less・ssh の操作を確認する。外部接続が必要なケースは利用可能なテスト先で実施する。
+Validation: PTY checks for signals and terminal state, plus real-terminal vim/less/ssh checks. Use available test endpoints for external connections.
 
-### T07: パイプとリダイレクトを接続する
+### T07: Connect pipelines and redirections
 
-依存: T06 / 規模: 中 / 対象: パイプ実行、ファイル記述子管理。
+Dependencies: T06. Size: medium. Targets: pipeline execution, descriptor management.
 
-- [ ] 複数段のパイプを並行実行し、入力・出力・追記・標準エラーを接続する。
-- [ ] `2>&1` と適用順を扱い、未使用のファイル記述子を閉じる。
-- [ ] 途中の終了・起動失敗・中断時にも全子プロセスを回収する。
+- [ ] Run multi-stage pipelines concurrently and connect input/output/append/stderr.
+- [ ] Implement `2>&1`, ordering, and closure of unused descriptors.
+- [ ] Reap every child after early exit, launch failure, or interruption.
 
-検証: バッファ容量を超える出力と、受信側の早期終了を使ってデッドロックを検出する。リダイレクトの順序による出力先の違いを確認する。
+Validation: detect deadlocks with output exceeding pipe capacity and early consumer exit. Verify destinations change correctly with redirection order.
 
-### T08: 日常のコマンド構文を揃える
+### T08: Provide everyday command syntax
 
-依存: T07 / 規模: 中 / 対象: パーサー、展開、実行順制御。
+Dependencies: T07. Size: medium. Targets: parser, expansion, evaluation order.
 
-- [ ] `;`、`&&`、`||` と T01 の対応表で決めた展開を実装する。
-- [ ] 不完全な入力を継続入力として扱い、未対応構文には明確なエラーを返す。
-- [ ] POSIX のエイリアス展開を実装する。関数と制御構造は T17 で完成させる。
+- [ ] Implement `;`, `&&`, `||`, and expansions selected in T01.
+- [ ] Continue incomplete interactive input and clearly reject unsupported syntax.
+- [ ] Implement POSIX alias expansion; complete functions/control structures in T17.
 
-検証: 対応表から入力・引数・終了コードのテストを作る。標準を期待値の根拠にし、参照シェルとの比較を補助に使う。
+Validation: derive input, argument, and status tests from the matrix. Use normative expectations and supporting reference-shell comparisons.
 
-### チェックポイント C: 日常コマンドを中断して戻れる
+### Checkpoint C: Interrupt everyday commands and continue
 
-Git 操作、ビルド、パイプ、エディタを一連で操作し、中断・失敗後も端末と子プロセスが正常である。
+Complete Git, build, pipeline, and editor workflows with healthy terminal and child state after interruption or failure.
 
-### T09: ジョブを停止・再開する
+### T09: Suspend and resume jobs
 
-依存: T06、T08 / 規模: 中 / 対象: ジョブ表、jobs・fg・bg、終了処理。
+Dependencies: T06, T08. Size: medium. Targets: job table, jobs/fg/bg, shutdown.
 
-- [ ] `&`、Ctrl-Z、jobs・fg・bg を提供する。
-- [ ] パイプ全体をジョブとして扱い、非同期終了を表示する。
-- [ ] 停止中・実行中ジョブがある状態でのシェル終了方針を定義する。
+- [ ] Provide `&`, Ctrl-Z, jobs, fg, and bg.
+- [ ] Treat whole pipelines as jobs and report asynchronous completion.
+- [ ] Define shutdown behavior with running or stopped jobs.
 
-検証: PTY で停止 → bg → fg → 中断を実行し、端末の制御権と子プロセス回収を確認する。
+Validation: PTY sequence stop -> bg -> fg -> interrupt, checking terminal ownership and child reaping.
 
-### T10: 行編集と貼り付けを提供する
+### T10: Provide line editing and paste handling
 
-依存: T06 / 規模: 中 / 対象: 入力 UI、プロンプト。
+Dependencies: T06. Size: medium. Targets: input UI, prompt.
 
-- [ ] カーソル移動・削除・複数行入力を実装する。
-- [ ] 日本語、結合文字、画面幅変更で入力位置を保つ。
-- [ ] 対応端末では bracketed paste を扱い、複数行の貼り付けだけで即実行しない。
+- [ ] Support cursor movement, deletion, and multiline input.
+- [ ] Preserve cursor placement for Japanese text, combining characters, and resizing.
+- [ ] Support bracketed paste where available; multiline pastes alone must not execute immediately.
 
-検証: PTY テストと普段の端末で入力・貼り付け・リサイズを確認する。非対応端末での制約も記録する。
+Validation: PTY and everyday-terminal input/paste/resize checks. Document unsupported-terminal limitations.
 
-### T11: 履歴と基本補完を提供する
+### T11: Provide history and basic completion
 
-依存: T10 / 規模: 中 / 対象: 履歴保存、検索、補完。
+Dependencies: T10. Size: medium. Targets: persistence, search, completion.
 
-- [ ] 履歴を保存・検索し、複数セッションの保存で欠落させない。
-- [ ] コマンドとパスを補完し、空白や引用符を含む候補を正しく挿入する。
-- [ ] 履歴の保存除外・停止・削除を提供する。
+- [ ] Save/search history without losing entries across concurrent sessions.
+- [ ] Complete commands and paths, correctly inserting candidates containing spaces or quotes.
+- [ ] Provide history exclusion, suspension, and deletion.
 
-検証: 一時履歴を使って再起動・同時セッションを試し、補完結果が意図した引数として実行されることを確認する。
+Validation: temporary history across restarts and concurrent sessions; completed text must execute with intended arguments.
 
-### チェックポイント D: 対話操作を常用できる
+### Checkpoint D: Interactive operations support daily work
 
-ジョブ操作、行編集、履歴、補完が動作し、日常のコマンドを繰り返し実行できる。
+Job control, editing, history, and completion support repeated everyday commands.
 
-### T12: direnv の環境差分を適用する
+### T12: Apply direnv environment differences
 
-依存: T02、T04、T06、T08 / 規模: 中 / 対象: direnv アダプター、同期点、環境ストア。
+Dependencies: T02, T04, T06, T08. Size: medium. Targets: adapter, synchronization points, environment store.
 
-- [ ] 有効化した対話セッションのプロンプト前、または明示同期コマンドで差分を取得し、内部状態も含めて一括適用する。
-- [ ] 許可拒否・不正出力・未導入・中断を扱い、部分適用と自動 allow をしない。
-- [ ] 自動同期で標準の終了状態を変えず、非対話では自動同期しない。明示同期は失敗を終了コードで返す。
+- [ ] Retrieve and atomically apply differences, including internal state, before enabled interactive prompts or through explicit synchronization.
+- [ ] Handle rejection, invalid output, missing direnv, and interruption without partial application or automatic authorization.
+- [ ] Preserve prior status during automatic sync; never auto-sync non-interactively. Explicit sync reports failures through status.
 
-検証: A → B → 外側、手動上書き、空文字・削除を公式対応シェルでの direnv 結果と比較する。失敗・長時間評価・Ctrl-C を fixture で試す。`cd project && bosh-env sync-direnv && command` と通常の `cd` の評価を分けて検証する。
+Validation: compare A -> B -> outside, manual overrides, empty values, and removals against an officially supported direnv shell. Exercise failure, slow evaluation, and Ctrl-C. Separately test explicit `cd project && bosh-env sync-direnv && command` and ordinary cd.
 
-### T13: direnv の読み込み経路を記録する
+### T13: Record direnv load paths
 
-依存: T02、T12 / 規模: 中 / 対象: 任意の連携ヘルパー、観測イベント、経路表示。
+Dependencies: T02, T12. Size: medium. Targets: optional helper, events, path display.
 
-- [ ] T02 で確認した方式で `.envrc → .env` と追加設定の読み込みを記録する。
-- [ ] 評価単位で差分と経路を対応付け、別セッションや過去の結果を混ぜない。
-- [ ] 読み込み事実・変数の設定元・不明部分を分けて表示する。
+- [ ] Record `.envrc -> .env` and additional loads using the mechanism established in T02.
+- [ ] Associate paths and differences per evaluation without mixing sessions or stale results.
+- [ ] Distinguish observed loads, variable provenance, and unknown information.
 
-検証: 入れ子、複数ファイル、失敗、未観測の直接 source、監視だけのファイル、同値代入を確認する。連携の有無で実行結果と副作用回数が変わらないことを確かめる。
+Validation: nested/multiple files, failure, unobserved direct source, watch-only files, and same-value assignments. Integration must preserve results and side-effect counts.
 
-### T14: direnv の関連ファイルを確認・編集する
+### T14: Inspect and edit direnv-related files
 
-依存: T13 / 規模: 中 / 対象: ファイル一覧・表示・エディタ起動、PATH 説明。
+Dependencies: T13. Size: medium. Targets: file listing/display/editor launch, PATH explanation.
 
-- [ ] 観測済みファイルと経路を一覧から開き、内容を実行せず確認できる。
-- [ ] 編集後は direnv の通常の許可・再読み込みに従い、変更・削除済みファイルを識別する。
-- [ ] PATH の順序を保持し、観測した要素操作と一括上書きを区別する。
+- [ ] Open observed files and paths from a list and inspect contents without execution.
+- [ ] Follow ordinary direnv authorization/reload after edits; identify modified or deleted files.
+- [ ] Preserve PATH order and distinguish observed element operations from whole-value replacement.
 
-検証: 空白を含むファイル名、削除、読み取り不可、シンボリックリンク、読み込み後の変更を試す。参照・編集だけで設定が実行されたり自動許可されたりしないことを確認する。
+Validation: names containing spaces, deletion, unreadable files, symlinks, and post-load changes. Viewing/editing alone must not execute or authorize configuration.
 
-### チェックポイント E: 環境の由来を確認できる
+### Checkpoint E: Explain environment origins and inspect files
 
-環境変数設計の受け入れシナリオを満たす。差分の表示だけでなく、対応形式の `.envrc` と `.env` の確認ができることが必要。
+Meet the environment design's acceptance scenarios. Difference display alone is insufficient: supported `.envrc` and `.env` files must be inspectable.
 
-### T16: POSIX の展開規則を完成させる
+### T16: Complete POSIX expansion
 
-依存: T08 / 規模: 着手時に展開種別で小〜中へ分割 / 対象: 字句解析、展開、パターン。
+Dependencies: T08. Size: split by expansion type when starting. Targets: lexer, expansion, patterns.
 
-- [ ] パラメーター展開、位置・特殊パラメーター、引用符付き `$@`、IFS と空文字を実装する。
-- [ ] コマンド置換、算術展開、チルダ、パス名展開、引用符除去を規定の順で処理する。
-- [ ] Issue 8 の引用規則、ロケール、here-document 内の展開を対応表に沿って完成させる。
+- [ ] Complete parameters, positional/special parameters, quoted `$@`, IFS, and empty values.
+- [ ] Apply command substitution, arithmetic, tilde, pathname expansion, and quote removal in the required order.
+- [ ] Complete Issue 8 quoting, locale behavior, and here-document expansion against the matrix.
 
-検証: 引数をバイト単位で確認し、置換の末尾改行、未定義変数、空引数、展開順序を条項別テストで確認する。
+Validation: byte-level argument checks and clause-based tests for trailing newlines, unset variables, empty arguments, and ordering.
 
-### T17: 制御構造と関数を完成させる
+### T17: Complete control structures and functions
 
-依存: T16 / 規模: 着手時に制御構造ごとに分割 / 対象: パーサー、評価器、実行環境。
+Dependencies: T16. Size: split by structure. Targets: parser, evaluator, execution environment.
 
-- [ ] if・case・for・while・until、グループ、サブシェルを実装する。
-- [ ] 関数定義・呼び出し、位置引数の保存復元、break・continue・return を実装する。
-- [ ] 入れ子、複数 here-document、構文エラーの規定を満たす。
+- [ ] Implement if/case/for/while/until, groups, and subshells.
+- [ ] Implement function definition/calls, positional-argument restoration, break/continue/return.
+- [ ] Meet nesting, multiple here-document, and syntax-error rules.
 
-検証: 入れ子のループ・関数、サブシェルから親へ状態が漏れないこと、関数呼び出し前後の引数と終了状態を確認する。
+Validation: nested loops/functions, subshell isolation, arguments and exit status around function calls.
 
-### T18: 組み込みと実行時の意味論を完成させる
+### T18: Complete built-ins and runtime semantics
 
-依存: T17 / 規模: 着手時に組み込み群ごとに分割 / 対象: 組み込み、状態、エラー処理。
+Dependencies: T17. Size: split by built-in group. Targets: built-ins, state, errors.
 
-- [ ] 特殊組み込みの全体と、T01 で割り当てた関連ユーティリティを実装する。
-- [ ] trap、set の標準オプション、errexit の例外、pipefail、readonly、前置代入の規則を満たす。
-- [ ] コマンド探索、exec、リダイレクト失敗、特殊組み込み失敗の対話・非対話の差を処理する。
+- [ ] Implement all special built-ins and related utilities assigned in T01.
+- [ ] Complete trap, standard set options, errexit exceptions, pipefail, readonly, and prefix-assignment rules.
+- [ ] Handle command lookup, exec, redirection errors, and interactive/non-interactive differences for special-built-in errors.
 
-検証: 特殊組み込み・関数・外部コマンドへの前置代入を比較し、エラー後に終了するか継続するかを標準に基づいて確認する。環境追跡を有効にしても結果が変わらないことを確認する。
+Validation: compare prefix assignments across special built-ins, functions, and external commands. Determine continuation/termination from the standard. Provenance must not alter results.
 
-### T19: sh の起動仕様を完成させる
+### T19: Complete sh invocation
 
-依存: T18、T05 / 規模: 中 / 対象: 起動引数、入力、初期化。
+Dependencies: T18, T05. Size: medium. Targets: arguments, input, initialization.
 
-- [ ] ファイル・標準入力・`-c`・`-s`・`-i` と、標準の引数・オプション処理を実装する。
-- [ ] `$0`、位置引数、ENV、対話判定と適用される起動規則を満たす。
-- [ ] 非対話実行に対話設定や direnv の自動処理を持ち込まない。
+- [ ] Support files, stdin, `-c`, `-s`, `-i`, and standard argument/option processing.
+- [ ] Complete `$0`, positional arguments, ENV, interactive detection, and applicable startup rules.
+- [ ] Exclude interactive settings and automatic direnv from non-interactive execution.
 
-検証: 同じ標準スクリプトを各入力経路で実行し、出力・終了コード・環境を確認する。制御された HOME・ENV・ロケールで再現可能にする。
+Validation: run the same standard script through each input route; compare output, status, and environment under controlled HOME, ENV, and locale.
 
-### T20: POSIX の必須項目を検証する
+### T20: Verify mandatory POSIX requirements
 
-依存: T05、T09、T11、T14、T19 / 規模: 条項群ごとに分割 / 対象: 適合テスト、対応表、仕様記録。
+Dependencies: T05, T09, T11, T14, T19. Size: split by clause group. Targets: conformance tests, matrix, specification records.
 
-- [ ] 条項別対応表の全必須項目に検証結果を付け、未達を解消する。
-- [ ] 固定版の参照シェルとの比較に加え、規格を根拠に差異を判定する。
-- [ ] 実装定義・未規定・オプション・OS 依存を区別し、独自拡張が標準動作を変えないことを確認する。
+- [ ] Record results for every mandatory clause and resolve failures.
+- [ ] Judge differences against the standard as well as versioned reference shells.
+- [ ] Distinguish implementation-defined, unspecified, optional, and OS-dependent behavior; verify extensions preserve standard semantics.
 
-検証: 単体・スクリプト・PTY テストを対象 OS で実施する。規格の版、実行環境、採用したテスト群を記録し、テスト成功を認証取得とは表現しない。
+Validation: unit, script, and PTY tests on target operating systems. Record standard edition, environment, and adopted suites. Do not describe passing tests as certification.
 
-### チェックポイント F: POSIX 互換
+### Checkpoint F: POSIX compatibility
 
-標準言語と sh の起動仕様が揃い、条項別の必須項目に未達がない。bosh 自身の評価器で標準スクリプトが動くことを確認してから常用検証へ進む。
+Complete standard language and sh invocation support with no unmet mandatory matrix items. Verify standard scripts through bosh's own evaluator before daily-use acceptance.
 
-### T15: 普段のターミナルで常用を検証する
+### T15: Evaluate everyday terminal use
 
-依存: T22 / 規模: 中 / 対象: 統合テスト、利用手順、制約一覧。
+Dependencies: T22. Size: medium. Targets: integration tests, usage instructions, limitations.
 
-- [ ] プロジェクト移動 → Git → ビルド → パイプ → エディタ → 中断 → 環境確認を通して操作する。
-- [ ] 起動とプロンプト表示の遅延を測り、日常利用の許容基準を決める。
-- [ ] 子シェル起動、ターミナルへの設定方法、元のシェルへ戻す方法、既知の非互換を文書化する。
+- [ ] Complete project navigation -> Git -> build -> pipeline -> editor -> interruption -> environment inspection.
+- [ ] Measure startup/prompt latency and establish daily-use thresholds.
+- [ ] Document child-shell use, terminal setup, rollback to the previous shell, and known incompatibilities.
 
-検証: 対象 OS でビルド・機能テスト・PTY テストを実施し、手動確認結果を記録する。ログインシェル変更はこのタスクの自動処理に含めない。
+Validation: build, functional, and PTY tests on supported systems plus recorded manual results. Automatic login-shell changes are outside this task.
 
-### T21: zsh形式の条件式と配列を完成させる
+### T21: Complete zsh-style conditions and arrays
 
-依存: T04、T08 / 対象: 構文、展開、条件式、配列値。
+Dependencies: T04, T08. Targets: syntax, expansion, conditions, array values.
 
-- [ ] zshの既定オプションを基準に、配列の添字、スライス、連想配列、展開を対応表にする。
-- [ ] `[[ ... ]]`の演算子、引用、短絡評価、正規表現の捕捉状態を一致させる。
-- [ ] 通常のPOSIXスクリプトの意味を変えないことを確認する。
+- [ ] Map indices, slices, associative arrays, and expansion against zsh defaults.
+- [ ] Match `[[ ... ]]` operators, quoting, short-circuiting, and regex capture state.
+- [ ] Verify ordinary POSIX scripts retain their semantics.
 
-検証: 版を固定した`zsh -f`との比較テスト。実装済みの基本機能と残る拡張を分けて管理する。
+Validation: comparisons with a fixed `zsh -f` version. Track basic implemented behavior separately from remaining extensions.
 
-### T22: 防御策と異常系を検証する
+### T22: Validate defensive behavior and failures
 
-依存: T20、T21 / 対象: 設定、履歴、診断、プロセス、依存関係。
+Dependencies: T20, T21. Targets: configuration, history, diagnostics, processes, dependencies.
 
-- [ ] [セキュリティ方針](../security.md)の境界を異常系テストで確認する。
-- [ ] 安全な永続設定、起動処理、履歴の明示保存を実装する。
-- [ ] 依存の監査、PTYテスト、適合テスト、レビューを完了する。
+- [ ] Exercise [security boundaries](../security.md) with failure tests.
+- [ ] Implement safe persistence, startup behavior, and explicit history saving.
+- [ ] Complete dependency audits, PTY tests, conformance tests, and review.
 
-検証: 秘密値の非記録、貼り付け、無許可設定、書き込み失敗、入れ子上限、記述子の復元を確認する。残る制約があれば常用完了としない。
+Validation: secret non-recording, paste handling, unauthorized configuration, write failures, nesting bounds, and descriptor restoration. Remaining required protections prevent daily-use completion.
 
-## 主なリスク
+## Principal risks
 
-| リスク | 対応 |
+| Risk | Response |
 |---|---|
-| direnv の由来が標準 API だけでは取得できない | T02 を先行し、標準 helper の観測と制限を具体化する |
-| パイプやジョブ制御で停止・端末破損が起きる | PTY と大容量出力・早期終了のケースで検証する |
-| 環境値が履歴や診断に漏れる | 値の既定非表示、メモリ内保持、ログの秘密値検査 |
-| 部分実装を POSIX 互換と誤認する | 条項別対応表と未達一覧を公開し、必須項目を完成版の条件にする |
-| 設定の現在内容と過去の出所が食い違う | 観測時の版と現在ファイルを区別する |
+| Standard direnv API cannot expose provenance | Investigate in T02; establish helper coverage and limits |
+| Pipelines/jobs deadlock or damage terminal state | PTY, large-output, and early-exit tests |
+| Values leak into history or diagnostics | Default redaction, in-memory boundaries, secret-output tests |
+| Partial support is mistaken for POSIX conformance | Publish matrix and gaps; require mandatory coverage for completion |
+| Current file contents differ from historical provenance | Distinguish observed versions from current files |
 
-## 完了条件
+## Completion criteria
 
-T01〜T22 の受け入れ条件と各チェックポイントを満たし、POSIX の必須項目に未対応がないこと。規格外拡張の未対応範囲、実装定義事項、実行環境の条件が文書化されていること。実装後は、この計画と [進捗](todo.md) に実際の検証結果を記録する。
+Meet T01–T22 acceptance criteria and all checkpoints, with no unsupported mandatory POSIX items. Document extension limits, implementation-defined choices, and runtime conditions. Record actual verification results here and in the [checklist](todo.md).

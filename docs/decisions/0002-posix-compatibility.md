@@ -1,17 +1,17 @@
-# ADR-0002: POSIX sh 互換を必須要件にする
+# ADR-0002: Make POSIX sh compatibility mandatory
 
-日付: 2026-12-30
+Date: 2026-12-30.
 
-状態: POSIX 互換の要件は採用済み（ユーザー指定）。基準版は設計方針として POSIX.1-2024 を選定。実装・適合確認は未着手。
+Status: requirement accepted by user instruction. POSIX.1-2024 is the design baseline. Implementation is in progress; full conformance verification is incomplete.
 
-## 背景と判断
+## Context and decision
 
-ユーザーが POSIX 互換を明示的に要求した。従来案の「互換範囲を後で決める」「POSIX 完全互換を後回しにする」を変更し、対話・非対話の標準言語を実装する。部分実装は途中の成果とし、要件完了とはしない。
+The user explicitly requires POSIX compatibility. This replaces earlier proposals to decide compatibility scope later or defer complete POSIX support. Implement standard behavior in interactive and non-interactive modes. Partial implementations are milestones, not completion of the requirement.
 
-独自言語、互換モードだけで標準動作を提供する方式、外部 sh への全面委譲は採用しない。bosh 自身で標準のスクリプトを解釈し、環境変数の出所管理を拡張として加える。
+Reject an independent base language, standard behavior available only through a compatibility mode, and wholesale delegation to external sh. bosh interprets standard scripts itself and adds environment provenance as an extension.
 
-## 帰結
+## Consequences
 
-制御構造・展開・特殊組み込み・起動仕様を実装計画へ追加する。標準の前置代入やサブシェルの規則を環境ストアへ反映する。direnv の自動同期は対話プロンプト前に限定し、標準の `cd` や終了状態を変えない。
+Include control structures, expansion, special built-ins, and invocation rules in the plan. Apply standard prefix-assignment and subshell semantics to the environment store. Automatic direnv synchronization belongs before interactive prompts and must not change standard `cd` behavior or command status.
 
-ADR-0001 の環境追跡方針は維持し、その実現が標準の意味論を変更しないことを制約として加える。詳細は [POSIX 互換方針](../posix.md) を参照。
+Retain ADR-0001's provenance direction with the additional constraint that observation must not change standard semantics. See the [POSIX policy](../posix.md).

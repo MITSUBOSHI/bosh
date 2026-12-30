@@ -1,59 +1,40 @@
-# セキュリティ方針
+# Security policy
 
-boshは、意図しないコード評価と秘密値の記録を減らすシェルを目指す。
-外部プログラムや明示的に実行したスクリプトを隔離するサンドボックスではない。
-通常のユーザー権限で実行できる操作は、boshから起動したプログラムにも実行できる。
+bosh aims to reduce unintended code evaluation and accidental recording of secrets. It is not a sandbox for external programs or explicitly executed scripts. Programs started by bosh retain the capabilities of the normal user account.
 
-## 信頼境界
+## Trust boundaries
 
-ユーザーが入力したコマンド、明示的に読み込んだスクリプト、direnvで許可した設定は実行対象になる。
-一方、環境変数の値とdirenvのJSON出力はデータとして扱う。
-値に含まれる`$(...)`を、通常の変数展開によって再評価しない。
-POSIXの`eval`と`.`は明示的なコード実行機能なので、その意味を独自に変更しない。
+User-entered commands, explicitly loaded scripts, and direnv-authorized configuration are executable code. Environment values and direnv JSON output are data. Ordinary variable expansion must not reevaluate embedded `$(...)` text. POSIX `eval` and `.` remain explicit code-execution mechanisms with their standard meaning.
 
-POSIX互換性を保つため、標準の`set`や`export -p`の出力を伏せない。
-秘密を伏せるのはbosh独自の説明画面である。
-標準コマンドで値を表示した場合や外部プログラムが値を記録した場合まで防ぐものではない。
+Standard `set` and `export -p` output is not redacted because compatibility requires their normal behavior. Redaction applies to bosh's explanation interface. It cannot prevent users from displaying values through standard commands or external programs from logging them.
 
-## 現在の防御策
+## Current protections
 
-- 実効UID/GIDと実UID/GIDが異なる起動を拒否する。
-- 外部プログラムには引数配列と公開済み環境だけを渡す。
-- 設定ファイルとコマンド履歴を現在は自動で読み書きしない。
-- 環境変更の履歴は最大1,024件とし、値を保存しない。
-- 説明画面の変数名とファイル名に含まれる制御文字をエスケープする。
-- 非UTF-8の環境や引数は値を診断に含めず拒否する。バイト列への完全対応は別の必須課題として残す。
-- 構文、評価、展開の入れ子と一部の配列サイズに上限を設ける。
-- direnvの差分は全体を検証してから適用し、許可を自動付与しない。
-- direnvの実行は30秒、JSON出力は4 MiBを上限とする。診断に設定側の標準エラーをそのまま流さない。
-- ファイル確認では設定を実行せず、1 MiB以下の通常ファイルを表示する。
-- リダイレクトの退避記述子にはclose-on-execを付け、ユーザーの記述子と区別する。
-- 書き込みエラーを終了状態で扱い、出力失敗によるpanicと別の出力先への再送を避ける。
+- Reject startup when real and effective UID/GID differ.
+- Pass argument vectors and exported environment entries to external programs.
+- Do not currently load or persist configuration and command history automatically.
+- Limit environment change history to 1,024 entries without storing values.
+- Escape control characters in variable and file names in the explanation interface.
+- Reject non-UTF-8 environments and arguments without including their values in diagnostics. Full byte-string handling remains required work.
+- Bound syntax, evaluation, and expansion nesting, and some array sizes.
+- Validate complete direnv differences before applying them; never authorize configuration automatically.
+- Limit direnv execution to 30 seconds and JSON output to 4 MiB. Do not forward configuration stderr verbatim into diagnostics.
+- Inspect files without executing configuration; display only regular files of at most 1 MiB.
+- Mark saved redirection descriptors close-on-exec and separate them from user descriptors.
+- Handle write failures through exit status, avoiding output-related panics or retries to another destination.
 
-正規表現にはlibc、端末編集にはrustylineを使う。
-プロセスや記述子の操作に必要なunsafeを主に`system.rs`へ集約し、シェルは単一スレッドで動かす。
-非同期のワーカースレッドを追加する場合は、fork後の処理を再設計する必要がある。
+Regular expressions use libc; terminal editing uses rustyline. Unsafe process and descriptor operations are concentrated primarily in `system.rs`. The shell is single-threaded. Adding worker threads requires redesigning post-fork processing.
 
-## direnvの読み込み記録
+## direnv load records
 
-入れ子の読み込み記録は、明示的に読み込んだ連携ヘルパーが報告するメタデータである。
-任意のBashコードを完全に監査した記録ではなく、変数ごとの設定行を証明するものでもない。
-ヘルパーが未対応の読み込みは追跡できない。
+Nested-load records are metadata reported by an explicitly loaded integration helper. They are not a complete audit of arbitrary Bash code or proof of individual variable assignment lines. Unsupported loading methods cannot be traced.
 
-タイムアウトは、通常のdirenv処理の停止と入力への復帰を目的とする。
-悪意ある設定が別セッションを作るなどして離脱する場合まで封じ込める仕組みではない。
-direnvで設定を許可する判断は引き続き必要となる。
+Timeouts stop ordinary direnv evaluation and restore responsiveness. They do not contain malicious configuration that escapes into another session. Authorizing direnv configuration remains a trust decision.
 
-## 依存関係と検証
+## Dependencies and validation
 
-Rustの版と直接依存の版を固定し、Cargo.lockを保存する。
-依存にはlibc、serde_json、rustylineを使い、不要なrustylineの既定機能を無効にした。
-追加したビルドスクリプトについて、コンパイラと対象OSの判定、およびOUT_DIR内のコード生成であることを確認した。
+Rust and direct dependency versions are pinned, and Cargo.lock is committed. Dependencies include libc, serde_json, and rustyline; unnecessary rustyline default features are disabled. Added dependency build scripts were inspected for compiler/target detection and generation within OUT_DIR.
 
-2026-12-30に、ロック済み25パッケージをOSVの公開APIへ照会した。
-既知脆弱性の該当は0件だった。
-照会結果は[dependency-audit.json](dependency-audit.json)に保存する。
-この結果は新たな脆弱性や自作コードの問題を否定するものではない。
-cargo-auditによるRustSec照合と継続的な監査はリリース前の作業として残る。
+On 2026-12-30, 25 locked packages were queried against the public OSV API, with zero advisory matches. Results are stored in [dependency-audit.json](dependency-audit.json). This does not rule out new vulnerabilities or defects in bosh itself. RustSec verification through cargo-audit and ongoing audits remain release work.
 
-今後はPOSIXのENV処理を標準どおりに実装した上で、bosh独自の永続設定には所有者と権限の検査、競合検出、原子的な保存を追加する。
+Future persistent bosh configuration requires ownership and permission checks, conflict detection, and atomic writes. POSIX ENV processing must first be implemented according to the standard.

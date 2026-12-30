@@ -1,26 +1,26 @@
-# ADR-0001: 環境変数の変更と設定元を一緒に管理する
+# ADR-0001: Manage environment changes and provenance together
 
-日付: 2026-12-30
+Date: 2026-12-30.
 
-状態: 提案。ユーザー要件は確定しているが、以下の実現方式は未検証。
+Status: requirements accepted; the proposed full provenance model is only partially implemented. See the [implementation status](../implementation-status.md).
 
-## 背景
+## Context
 
-bosh は個人用シェルとして、環境変数をどこで設定したか、direnv がどのファイルを使ったかを確認・管理できる必要がある。現在値だけの保存では、後から設定元を復元できない。
+As a personal shell, bosh must explain where environment variables were set and which files direnv used. Current values alone cannot reconstruct their origins later.
 
-## 判断案
+## Proposed decision
 
-環境変更を共通の入口で処理し、変更と出所を同時に記録する。出所の不明部分を明示し、ファイルの読み込みと変数の設定を別の事実として保持する。direnv の実行・許可・解除は direnv に委ね、bosh は差分と観測できた由来を管理する。
+Route environment changes through a shared update boundary and record their provenance at the same time. Explicitly mark unknown origins and separate file loads from variable assignments. Leave evaluation, authorization, and unloading to direnv; bosh manages differences and observed metadata.
 
-## 比較した選択肢
+## Alternatives
 
-| 選択肢 | 利点 | 採用しない理由・制約 |
+| Approach | Benefit | Limitation |
 |---|---|---|
-| 現在値だけ保持し、必要時に設定を検索 | 初期実装が小さい | 条件分岐や上書きの実際の実行経路を復元できない |
-| 設定スクリプトを確認時に再実行 | 結果を再取得できる | 副作用があり、過去に適用した状態の証拠にならない |
-| bosh で direnv を再実装 | 追跡を一体化できる | 互換性と許可処理の維持範囲が広すぎる |
-| 変更イベントと任意の連携メタデータを保持 | 実際に観測した由来を説明できる | 追跡範囲の明示と direnv ヘルパーの検証が必要 |
+| Store values only; search configuration on demand | Small initial implementation | Cannot reconstruct actual branches or overrides |
+| Rerun configuration for inspection | Produces a fresh result | Causes side effects and does not prove past state |
+| Reimplement direnv inside bosh | Unified tracing | Excessive compatibility and authorization maintenance |
+| Record changes and optional integration metadata | Explains observed provenance | Requires explicit coverage limits and helper validation |
 
-## 帰結
+## Consequences
 
-共通ストアを外部実行の初期段階から用意する。履歴の値は初期版ではメモリ内に限定する。direnv の完全な実行トレースは約束せず、標準的な読み込み方法から対応範囲を検証する。詳細は [環境変数設計](../environment.md) に集約する。
+Introduce the shared store with the initial execution core. Current history stores names and sources without values; any future historical values must initially remain in memory. Do not promise complete direnv execution tracing. Validate common loading mechanisms first. See the [environment design](../environment.md).

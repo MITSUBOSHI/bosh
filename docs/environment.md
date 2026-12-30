@@ -1,115 +1,115 @@
-# 環境変数の管理と direnv 連携
+# Environment management and direnv integration
 
-作成日: 2026-12-30 / 状態: 設計案。一部を実装済み。
+Created: 2026-12-30. Status: target design, partially implemented.
 
-この文書は完成時の設計を示す。現在の開発版では変更前の値を履歴に保存せず、名前と変更元を記録する。設定行番号、永続設定管理、自動同期は未実装。操作と検証済み範囲は[README](../README.md)と[実装状況](implementation-status.md)を参照。
+This document describes the intended completed behavior. The current development version records variable names and sources, not previous values. Assignment line numbers, persistent configuration management, and automatic synchronization are not implemented. See the [README](../README.md) and [implementation status](implementation-status.md) for available operations and verified scope.
 
-## 利用者が確認できること
+## What users should be able to inspect
 
-- 現在値、設定されていない状態、子プロセスへの公開状態。
-- 親からの継承、起動設定、手入力、direnv のどこで変更されたか。
-- 記録できた変更順序、設定ファイルと行番号、適用範囲。
-- direnv の `.envrc` と、実際に読み込まれた `.env` や追加設定ファイル。
-- ファイルの参照・編集、セッション内の変更、bosh 管理の永続設定変更。
+- Current values, unset state, and export state.
+- Whether a change came from inheritance, startup configuration, user input, or direnv.
+- Observed change order, files and line numbers where available, and scope.
+- direnv's `.envrc` and nested `.env` or other files actually loaded.
+- File viewing/editing, session changes, and explicit persistent changes to bosh-managed settings.
 
-確認のためだけに設定コードを再実行しない。環境値は秘密を含み得るため、説明・履歴・差分の画面では値を既定で伏せ、明示的な操作で表示する。通常の外部コマンドに渡す環境は変更しない。POSIX が規定する `set`、`export -p` などの出力や評価規則も変えず、値の非表示は bosh 独自の説明画面に限定する。
+Inspection must not rerun configuration. Since values may contain secrets, explanation/history/difference interfaces redact them by default and require explicit disclosure. This must not alter environments passed to external programs or POSIX `set`, `export -p`, and evaluation semantics. Redaction is limited to bosh-specific interfaces.
 
-## 表示案
+## Proposed interface
 
-外部の `env` コマンドと衝突しないよう、組み込み名は仮に `bosh-env` とする。会話中の `env explain` と同じ目的であり、最終構文は未決定。
+The working built-in name is `bosh-env`, avoiding a collision with external `env`. The final interface may evolve.
 
 ```text
 bosh> bosh-env explain DATABASE_URL
-現在値: ********
-子プロセスに公開: はい
-変更元: direnv
-適用範囲: ~/projects/myapp
-観測した読み込み経路:
+Value: ********
+Exported: yes
+Source: direnv
+Scope: ~/projects/myapp
+Observed load path:
   ~/projects/myapp/.envrc
-    → ~/projects/myapp/.env
-変数の設定行: 未追跡
+    -> ~/projects/myapp/.env
+Assignment line: not tracked
 ```
 
-この経路は観測できた場合にだけ表示する。ファイルを読み込んだ事実と、そのファイルが特定の変数を設定した事実も分ける。未観測の場合は「変更元: direnv / 読み込み経路: 未追跡」とする。
+This is a design example, not an exact transcript of current output. Show a path only when observed. Loading a file and assigning a particular variable are separate facts. When unavailable, report the source as direnv and the load path as untracked.
 
-| 操作案 | 意味 |
+| Operation | Purpose |
 |---|---|
-| `bosh-env list` | 名前、公開状態、変更元を一覧表示 |
-| `bosh-env explain NAME` | 現在状態と由来を表示 |
-| `bosh-env history NAME` | セッション内の記録済み変更を表示 |
-| `bosh-env files` | 観測済みの関連ファイルを一覧表示 |
-| `bosh-env show-file ID` | ファイルを再実行せず内容を表示。値を含むことを明示 |
-| `bosh-env edit-file ID` | 記録済みパスをエディタで開く |
-| `bosh-env set/unset` | 指定範囲の状態を変更。永続化は明示指定 |
+| `bosh-env list` | List names, export state, and sources |
+| `bosh-env explain NAME` | Explain current state and provenance |
+| `bosh-env history NAME` | Show recorded session changes |
+| `bosh-env files` | List observed related files |
+| `bosh-env show-file ID` | Display contents without execution; explicitly exposes file values |
+| `bosh-env edit-file ID` | Open a recorded path in an editor |
+| Planned `bosh-env set/unset` | Change a selected scope; persistence must be explicit |
 
-表示するファイルは「観測時」と「現在のディスク上」を区別する。読み込み後に変更・削除されたファイルについて、現在の行番号を過去の設定元と断定しない。
+Distinguish the file observed during loading from its current on-disk contents. Do not claim that current line numbers establish historical provenance after a file was modified or deleted.
 
-## データモデル案
+## Target data model
 
-| データ | 主な項目 |
+| Data | Fields |
 |---|---|
-| 変数の現在状態 | 名前、値または未設定、export 属性、最終イベント ID |
-| 変更イベント | 順序、時刻、追加・変更・削除・公開属性変更、前後状態、変更元、範囲 |
-| 設定元 | 継承・bosh 設定・手入力・direnv、ファイル、任意の行番号、観測精度 |
-| 読み込みイベント | 親の読み込み ID、ファイル、実行順、成功・失敗、観測時の版情報 |
-| 適用範囲 | セッション、単一コマンド、direnv が管理するプロジェクト |
+| Current variable | Name, value or unset state, export attribute, last event ID |
+| Change event | Order, time, add/change/remove/attribute operation, before/after state, source, scope |
+| Source | Inherited/bosh configuration/user input/direnv, file, optional line, observation precision |
+| Load event | Parent load ID, file, execution order, success/failure, observed version information |
+| Scope | Session, one command, or a direnv-managed project |
 
-未設定と空文字は別に保持する。readonly 属性とサブシェルの実行環境も標準に従って扱う。単純コマンドの前置代入は、外部コマンド・特殊組み込み・関数などで存続規則が異なるため、一律に終了後復元しない。同じ値の再代入も bosh が観測した場合は記録できるが、direnv の最終差分から途中の代入を復元しない。シェル内変数と export 済み環境変数を区別する。
+Keep unset and empty values distinct. Follow standard readonly and subshell rules. Prefix assignments have different lifetimes for external commands, special built-ins, and functions; do not restore them indiscriminately. Record same-value assignments when observed by bosh, but do not reconstruct intermediate assignments from direnv's final difference. Distinguish shell variables from exported environment entries.
 
-親からは基本的に名前と値だけが渡るため、それ以前のファイルや変更履歴は「継承以前は不明」と表示する。子プロセス内の変更も、自動的には親に戻らない。
+Parents normally pass only names and values. Report earlier provenance as unknown. Child changes do not automatically propagate to the parent.
 
-値を含む履歴は初期版ではメモリ内に限定し、件数上限を設ける。上限によって失われた履歴はその旨を表示する。診断ログやクラッシュ報告へ値を流さない。コマンド履歴にも秘密が入り得るため、保存除外・保存停止・削除の操作を用意する。
+Any future value-bearing history must initially remain bounded and in memory, with truncation disclosed. The current implementation stores no historical values. Do not send values to diagnostics or crash reports. Command history also needs exclusion, suspension, and deletion controls because input may contain secrets.
 
-## 設定と編集
+## Configuration and editing
 
-bosh 管理の永続設定は、宣言的な形式を第一候補とする。フォーマットは未決定。POSIX の起動規則・ENV・`.` による読み込みを別途実装し、独自設定で置き換えない。非対話実行では独自の個人設定を自動で読み込まない。読み込み時に出所を記録し、編集は構文検証と競合検出後に原子的に保存する。
+A declarative format is the first candidate for bosh-managed persistent settings; the format is undecided. Implement POSIX startup rules, ENV, and `.` separately rather than replacing them with custom configuration. Do not load custom personal settings automatically in non-interactive execution. Record sources during loading; validate syntax, detect conflicts, and save edits atomically.
 
-動的なスクリプトや direnv のファイルは、値から元コードを推測して書き換えない。エディタで開き、通常の再読み込み経路を通す。ファイルを開く操作と実行を許可する操作を分ける。
+Do not infer and rewrite dynamic scripts or direnv files from their resulting values. Open them in an editor and use the ordinary reload path. Opening a file and authorizing its execution are separate operations.
 
-PATH は要素単位の追加・削除を bosh が実行した場合に、その操作を記録する。継承した PATH や一括上書きに対して、各要素の起源を推測しない。順序、重複、空要素を勝手に正規化しない。
+Record element-level PATH additions/removals only when bosh performed those operations. Do not infer per-element origins from inherited PATH values or whole-value replacements. Preserve order, duplicates, and empty elements.
 
-## direnv の公式インターフェース
+## Official direnv interface
 
-公式資料では `direnv export json` による環境差分の取得が案内されている。`.envrc` の評価は direnv 側に任せ、bosh は構造化された結果を取り込む。bosh が Bash のフック文字列を eval する方式は採らない。
+Use `direnv export json` to obtain environment differences. direnv evaluates `.envrc`; bosh imports structured results rather than evaluating a Bash hook string.
 
-`dotenv` は `.env` を、`source_env` などは追加設定を読み込む。`watch_file` は監視登録なので、登録されているだけで「読み込んだ」「その変数を設定した」とは判断できない。
+`dotenv` loads `.env`, and `source_env` and related functions load additional configuration. `watch_file` registers a watch; that alone does not prove a file was loaded or assigned a variable.
 
-出典（確認日: 2026-12-30）:
+References checked on 2026-12-30:
 
-- [direnv hook の設定](https://direnv.net/docs/hook.html)
-- [direnv コマンド仕様](https://direnv.net/man/direnv.1.html)
-- [direnv 標準ライブラリ](https://direnv.net/man/direnv-stdlib.1.html)
+- [direnv hooks](https://direnv.net/docs/hook.html)
+- [direnv command manual](https://direnv.net/man/direnv.1.html)
+- [direnv standard library](https://direnv.net/man/direnv-stdlib.1.html)
 
-## 連携の段階
+## Integration stages
 
-### 1. 環境差分を正しく適用する
+### 1. Apply environment differences correctly
 
-POSIX 互換性のため、direnv の自動連携は明示的に有効化した対話セッションのプロンプト表示前に限定する。非対話のスクリプト・`-c` では自動実行しない。`cd` 自身や `&&` の意味は変えない。同一入力で同期が必要なら、仮の操作 `cd project && bosh-env sync-direnv && command` のように明示する。同期操作は成功・失敗を終了コードで返す。
+Planned automatic synchronization is limited to explicitly enabled interactive sessions before a prompt. Do not run it automatically for scripts or `-c`, or change `cd` and `&&` semantics. For synchronization within one input, use `cd project && bosh-env sync-direnv && command`. Explicit synchronization reports success or failure through exit status.
 
-現在の環境と作業場所を direnv に渡し、対応バージョンで JSON の設定・削除表現を検証する。結果全体を検証してから一括適用する。direnv の内部状態変数も必要なものをそのまま往復させ、内容を独自解釈しない。解除は独自のスナップショット復元ではなく、direnv の返す差分に従う。
+Pass the current directory and environment to direnv. Validate JSON assignment/removal representations for supported versions and apply the entire result atomically. Round-trip required direnv internal state without interpreting it independently. Unloading follows direnv's returned difference, not a separate bosh snapshot-restoration algorithm.
 
-失敗・拒否・中断・不正な出力では部分適用しない。残った環境と「同期失敗」を明示する。プロンプト前フックの失敗で、既に評価されたコマンドの終了コードを上書きしない。明示的な同期が失敗した場合の後続処理は通常の `&&` / `||` に従う。タイムアウトや Ctrl-C から入力に戻れるようにする。
+Failure, rejection, interruption, or invalid output must not cause partial application. Make failure and the retained environment clear. A future pre-prompt hook must preserve the preceding command's status; explicit synchronization follows normal `&&`/`||` rules. Timeouts and Ctrl-C should return control to input.
 
-許可状態は direnv に委ね、bosh が自動で `direnv allow` しない。ファイル編集に `direnv edit` を無条件で使わない。同コマンドには許可に関わる動作があるため、通常のエディタ起動と区別する。
+Leave authorization to direnv and never invoke `direnv allow` automatically. Do not use `direnv edit` indiscriminately because it has authorization-related behavior; a normal editor launch is separate.
 
-### 2. 実際の読み込み経路を確認する
+### 2. Observe actual load paths
 
-環境差分だけでは、任意の `.envrc` の読み込み経路や設定行は分からない。この部分は実現性検証を先に行う。
+An environment difference alone cannot reveal arbitrary `.envrc` load paths or assignment lines. Establish feasibility before promising coverage.
 
-第一候補は、利用者が明示的に有効化する direnv 側の連携ヘルパーで、標準の `dotenv` / `source_env` 系の呼び出しを観測する方式。既存の処理を維持し、別の通信経路でファイル名・読み込み関係などのメタデータだけを bosh に渡す。グローバルな direnv 設定を無断で書き換えない。
+The preferred approach is an explicitly enabled direnv helper that reports metadata for supported `dotenv`/`source_env` loading operations while preserving their behavior. Transfer filenames and relationships separately from values. Do not modify global direnv settings without authorization. The current helper provides explicit `bosh_dotenv` and `bosh_source_env` wrappers rather than intercepting all native calls.
 
-任意の Bash コード、直接の `source`、独自関数、外部プロセスによる値生成をすべて捕捉できるとは約束しない。監視対象リスト、静的解析、ログの文面だけから読み込み成功を断定しない。ファイル単位の変更観測ができても、内部で追加読み込みがあれば変数の起源をそのファイルに断定しない。
+Do not promise complete tracing of arbitrary Bash, direct `source`, custom functions, or external value generation. Watch lists, static analysis, and log text do not prove a successful load. Even file-level observations do not identify a variable's origin if nested loads may have contributed.
 
-経路データは評価単位 ID と適用した差分を関連付け、古い実行や別セッションの結果を混ぜない。ヘルパーなしでは基本連携を継続し、追跡できない範囲を表示する。
+The target model associates paths and applied differences with an evaluation ID to avoid mixing stale evaluations or sessions. Without a helper, basic integration continues and unobserved provenance remains marked as unknown.
 
-この機能は利用者の明示要件であるため、差分表示だけで常用版の全要件を完了扱いにしない。検証で実現できなければ、対応できる読み込み形式と制限を具体化し、計画を改訂する。
+Related-file inspection is an explicit requirement. Difference display alone does not complete it. If feasibility testing limits the supported load forms, document those limits and revise the plan.
 
-## 受け入れシナリオ
+## Acceptance scenarios
 
-1. 継承 → bosh 設定 → 手入力の上書きを順に説明できる。
-2. 空文字、削除、export 属性変更、単一コマンド限定の設定を区別できる。
-3. `.envrc` が `dotenv .env` を使うプロジェクトで、変数の差分と観測したファイルを確認・表示・編集できる。
-4. 複数ファイル、入れ子、存在しない任意ファイル、途中失敗、同値の再代入を誤って帰属させない。
-5. プロジェクト A → B → 外側への移動で、環境が direnv の挙動と一致する。手入力の上書きがあった場合も比較する。
-6. 許可されていない `.envrc` は実行されず、確認操作だけでコードが走らない。
-7. 説明画面・診断ログ・永続履歴に、テスト用秘密値が意図せず残らない。
+1. Explain inheritance, startup configuration, and user overrides in order.
+2. Distinguish empty values, removal, export changes, and command-local settings.
+3. For supported `.envrc`/dotenv loading, inspect differences and view/edit observed files.
+4. Avoid false attribution for multiple/nested files, missing optional files, partial failures, and same-value assignments.
+5. Match direnv behavior when moving from project A to B and outside, including manual overrides.
+6. Never execute unauthorized `.envrc` files or execute code merely to inspect it.
+7. Keep test secrets out of explanation output, diagnostics, and unintended persistent history.

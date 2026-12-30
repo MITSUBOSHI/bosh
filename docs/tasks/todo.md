@@ -1,36 +1,36 @@
-# 実装チェックリスト
+# Implementation checklist
 
-状態: 実装中。チェックはタスク全体の受け入れ条件を満たした時点で付ける。部分的に実装した項目も未完了として扱う。詳細な受け入れ条件と依存関係は [実装計画](plan.md) を参照。
+Status: in progress. Check an item only when its entire acceptance criteria are met. Partially implemented tasks remain unchecked. See the [plan](plan.md) for dependencies and detailed criteria.
 
-- [ ] T01: 実装方針と検証基盤
-- [ ] T02: direnv の差分と読み込み経路の実証
-- [ ] チェックポイント A: 方針と実現性
-- [ ] T03: 外部コマンド実行
-- [ ] T04: 環境変更と由来の確認
-- [ ] T05: 起動設定と永続設定の管理
-- [ ] チェックポイント B: 最小シェルと環境説明
-- [ ] T06: 前景プロセスと端末制御
-- [ ] T07: パイプとリダイレクト
-- [ ] T08: 日常のコマンド構文
-- [ ] チェックポイント C: 中断後も作業を継続
-- [ ] T09: ジョブ制御
-- [ ] T10: 行編集と貼り付け
-- [ ] T11: 履歴と補完
-- [ ] チェックポイント D: 対話操作
-- [ ] T12: direnv の差分適用
-- [ ] T13: direnv の読み込み経路
-- [ ] T14: 関連ファイルの確認・編集
-- [ ] チェックポイント E: 環境の由来とファイル確認
-- [ ] T16: POSIX の展開規則
-- [ ] T17: 制御構造と関数
-- [ ] T18: 組み込みと実行時の意味論
-- [ ] T19: sh の起動仕様
-- [ ] T20: POSIX 必須項目の検証
-- [ ] チェックポイント F: POSIX 互換
-- [ ] T21: zsh形式の条件式と配列の適合
-- [ ] T22: 防御策と異常系の検証
-- [ ] T15: 常用検証と利用手順
+- [ ] T01: Implementation and validation foundations
+- [ ] T02: direnv differences and load-path feasibility
+- [ ] Checkpoint A: Evidence and feasibility
+- [ ] T03: External command execution
+- [ ] T04: Environment changes and provenance
+- [ ] T05: Startup and persistent configuration
+- [ ] Checkpoint B: Minimal shell and environment explanation
+- [ ] T06: Foreground processes and terminal control
+- [ ] T07: Pipelines and redirections
+- [ ] T08: Everyday command syntax
+- [ ] Checkpoint C: Continue work after interruption
+- [ ] T09: Job control
+- [ ] T10: Line editing and paste handling
+- [ ] T11: History and completion
+- [ ] Checkpoint D: Interactive operations
+- [ ] T12: direnv difference application
+- [ ] T13: direnv load paths
+- [ ] T14: Related file inspection and editing
+- [ ] Checkpoint E: Environment origins and file inspection
+- [ ] T16: POSIX expansion
+- [ ] T17: Control structures and functions
+- [ ] T18: Built-ins and runtime semantics
+- [ ] T19: sh invocation
+- [ ] T20: Mandatory POSIX verification
+- [ ] Checkpoint F: POSIX compatibility
+- [ ] T21: zsh-style conditions and arrays
+- [ ] T22: Defensive behavior and failure validation
+- [ ] T15: Daily-use evaluation and instructions
 
-## 検証記録
+## Validation record
 
-2026-12-30: T03、T04、T06〜T14、T16〜T19、T21、T22の一部を実装。Rustのビルド、単体テスト、統合テスト、PTYテストを実施した。細かな達成範囲と残る制約は[実装状況](../implementation-status.md)を参照。T01の条項別対応表、T05の永続設定、T20の全体適合確認、T15の常用完了判定は残っている。
+2026-12-30: Parts of T03, T04, T06–T14, T16–T19, T21, and T22 are implemented. Rust build, unit/integration tests, and PTY tests were run. The latest implementation change passed 44 tests, fmt, Clippy, release build, and PTY checks. See the [implementation status](../implementation-status.md) for exact coverage and limitations. T01's clause matrix, T05's persistent settings, T20's full conformance verification, and T15's daily-use acceptance remain incomplete.

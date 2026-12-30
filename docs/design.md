@@ -1,176 +1,164 @@
-# bosh 設計書
+# bosh design
 
-作成日: 2026-12-30 / 状態: 設計案
+Created: 2026-12-30. Status: design baseline with a partial implementation.
 
-## 目的と確定した要望
+## Purpose and requirements
 
-個人ターミナルで使うベースのシェルを bosh に置き換える。コマンド実行に加えて、現在の作業環境がどこで作られたかを説明し、管理できることを重視する。
+bosh is intended to replace the base shell in a personal terminal. Alongside command execution, it should explain and manage how the working environment was established.
 
-- 日常的に使う対話シェルを自作する。
-- POSIX シェルとの互換性を持たせ、標準の sh スクリプトを実行できるようにする。
-- `[[ ... ]]`と配列はzshの既定動作に合わせる。
-- セキュリティを重視し、Rustの最新安定版で実装する。
-- 環境変数の値だけでなく、設定元を確認・管理する。
-- direnv が利用する `.envrc` と、そこから読み込む `.env` なども確認できるようにする。
+Mandatory requirements:
 
-以下の優先順位と実現方式は、この要望に対する提案。POSIX 互換は必須とし、基準版を POSIX.1-2024（Issue 8）に置く。Bash 独自拡張の完全互換は要件に含めない。詳細は [POSIX 互換方針](posix.md) を参照。
+- A custom interactive shell suitable for everyday use.
+- POSIX shell compatibility, with POSIX.1-2024 (Issue 8) as the design baseline.
+- `[[ ... ]]` and arrays following zsh's default behavior.
+- A security-conscious implementation in the latest stable Rust, pinned for reproducibility.
+- Inspection and management of environment variable provenance.
+- Inspection of direnv's `.envrc` and nested `.env` or other configuration files actually loaded.
 
-## シェルの責務
+Full Bash extension compatibility is not required. See the [POSIX policy](posix.md). Proposed mechanisms and future features below must not be confused with [verified implementation status](implementation-status.md).
 
-ターミナルはキー入力と画面描画を担う。シェルは入力を解釈し、プログラムを起動し、入出力と作業環境を管理する。
+## Shell responsibilities
 
-| 責務 | 必要な機能 | 常用時の確認例 |
+A terminal handles keyboard input and display. A shell interprets input, starts programs, and manages I/O and the working environment.
+
+| Responsibility | Features | Daily-use example |
 |---|---|---|
-| 実行 | PATH 検索、引数・引用符・エスケープ、終了コード | 空白を含む引数を git に渡せる |
-| 作業環境 | cd、pwd、変数、export、unset、起動設定 | 移動先と環境が子プロセスに伝わる |
-| 入出力 | パイプ、リダイレクト、標準エラー | ビルド結果をファイルや less に流せる |
-| プロセスと端末 | シグナル、子プロセス回収、端末の制御権 | Ctrl-C 後も操作を続けられ、vim が使える |
-| ジョブ | バックグラウンド、一時停止、jobs・fg・bg | 長時間処理を停止・再開できる |
-| 入力支援 | 行編集、履歴、補完、プロンプト | 日本語・空白を含むパスを入力できる |
-| 環境の説明 | 設定元、変更履歴、適用範囲、読み込み経路 | direnv が変更した変数とファイルが分かる |
+| Execution | PATH lookup, arguments, quoting, escaping, exit status | Pass an argument containing spaces to git |
+| Working environment | cd, pwd, variables, export, unset, startup configuration | Pass the correct directory and environment to children |
+| I/O | Pipelines, redirection, stderr | Send build output to a file or less |
+| Processes and terminals | Signals, child reaping, terminal ownership | Continue after Ctrl-C and use vim |
+| Jobs | Background execution, suspension, jobs/fg/bg | Suspend and resume a long-running command |
+| Input assistance | Editing, history, completion, prompts | Enter paths containing Japanese text or spaces |
+| Environment explanation | Sources, changes, scope, load paths | Identify direnv changes and related files |
 
-`cd` はシェル自身の状態を変更する組み込み。外部コマンドとして起動した子プロセスから、親シェルの作業場所や環境を直接変更することはできない。
+`cd` is a built-in because it changes the shell's own state. A child process cannot directly change its parent's directory or environment.
 
-## 既存シェルから学ぶ点
+## Lessons from existing shells
 
-sh は歴史的な Bourne shell、POSIX の仕様、`/bin/sh` という実行入口を区別する。POSIX sh 対応と Bash 対応も別の目標になる。
+Distinguish the historical Bourne shell, the POSIX language, and the `/bin/sh` entry point. POSIX sh support and Bash support are separate goals.
 
-| 分類・代表例 | 特徴 | bosh への示唆 |
+| Family and examples | Characteristics | Implications for bosh |
 |---|---|---|
-| 小さな sh：ash・dash | 標準的なスクリプト実行と軽量さ | 小さな実行基盤から始める |
-| sh の拡張：Bash・ksh | 互換性とプログラミング機能 | 既存資産を利用できる反面、展開規則などの負担がある |
-| 対話機能：zsh | 補完・履歴・拡張性 | 対話機能と言語互換性を別々に考える |
-| 独自文法：fish | 入力支援と使いやすい初期状態 | 設定なしでも毎日使える操作を重視する |
-| 構造化データ：Nushell | 型付きの値をパイプで渡す | 外部コマンドとのデータ境界まで設計が広がる |
-| 互換と新言語の併設：Oils | OSH と YSH を分ける | 移行経路を作れるが、仕様の維持範囲も増える |
+| Small sh implementations: ash, dash | Standard scripting and low overhead | Start with a small execution core |
+| Extended sh: Bash, ksh | Compatibility and programming features | Existing scripts are useful, but expansion semantics add complexity |
+| Interactive shell: zsh | Completion, history, extensibility | Separate interactive features from language compatibility |
+| Independent syntax: fish | Input assistance and useful defaults | Prioritize everyday usability without extensive setup |
+| Structured data: Nushell | Typed values in pipelines | Structured pipelines expand the external-program boundary |
+| Compatibility plus a new language: Oils | Separate OSH and YSH | Migration paths also increase the specification surface |
 
-fish と Nushell は sh 互換言語という意味での分類には含まれない。ここでは比較対象として扱う。
+fish and Nushell are comparison points, not sh-compatible language implementations.
 
-## 初期スコープの提案
+## Scope
 
-Unix 系 OS で、対話・非対話の両方において POSIX sh を実装する。開発途中の試用版は部分実装でもよいが、互換性の必須項目が未達なら常用版の要件完了としない。現在はLinuxを対象とし、Rust 1.101.0で実装する。外部コマンドとの接続はバイトストリームを使い、構造化パイプラインは初期対象外とする。
+Implement POSIX sh for interactive and non-interactive use on Unix-like systems, starting with Linux and Rust 1.101.0. A development version may be partial, but unmet mandatory compatibility requirements prevent declaring the daily-use version complete. External programs communicate through byte streams. Structured pipelines are outside the initial scope.
 
-### 常用版に含める
+The daily-use target includes external execution; standard built-ins, variables, and command-local environments; POSIX grammar, expansion, aliases, control structures, and functions; pipes and redirections; file/stdin/`-c` execution; positional parameters, options, and traps; signals and job control; line editing, opt-in persistent history, search, completion, multiline input, and paste protection; startup configuration and environment provenance; and direnv application, unloading, and file inspection.
 
-- 外部実行、`cd`・`pwd`・`exit`、変数・export・unset、コマンド単位の環境指定。
-- POSIX の引用符・エスケープ・展開規則・文法・制御構造・関数・エイリアス。規格の条項ごとに対応と検証を管理する。
-- `|`、`<`、`>`、`>>`、`2>`、`2>&1`、`;`、`&&`、`||`。
-- スクリプトファイル・標準入力・`-c` による実行、位置パラメーター、特殊組み込み、シェルオプション、trap。
-- Ctrl-C、Ctrl-D、Ctrl-Z、ジョブ制御、端末状態の復元。
-- 行編集、永続履歴・検索、基本補完、複数行入力、貼り付けの保護。
-- 起動設定、よく使う操作の短縮、環境変数の確認・変更・出所追跡。
-- direnv の適用・解除と、関連設定ファイルの確認。
+Full Bash compatibility, further language features beyond required zsh extensions, advanced completion plugins, structured data, Windows support, and OS-wide login-shell integration are deferred.
 
-### 後から検討する
+bosh interprets standard scripts itself. Scripts requiring Bash can use an explicit interpreter or shebang. Sourcing Bash initialization code into bosh is a separate compatibility question; unsupported syntax must not silently receive a different meaning.
 
-Bash 独自拡張の完全互換、POSIX を超える言語機能、高度な補完プラグイン、構造化データ、Windows 対応、ログインシェルとしての OS 全体への組み込み。
-
-POSIX sh スクリプトは bosh 自身で解釈する。Bash などを必要とする既存スクリプトは明示したインタープリタや shebang で実行できる。一方、Bash 用の初期化コードを bosh 内で `source` することは別の互換性問題なので、未対応構文を黙って別解釈しない。
-
-## 構成案
+## Architecture
 
 ```text
-行編集 → 字句解析・構文解析 → 実行器 → 外部プログラム
-                                ├─ プロセス・ジョブ・端末管理
-                                └─ 作業環境ストア
-                                     ↑
-                    組み込み・起動設定・direnv アダプター
-                                     ↓
-                           設定元・履歴・ファイル確認
+Line editor -> Lexer/parser -> Evaluator -> External programs
+                                  |-- Process/job/terminal management
+                                  `-- Environment store
+                                           ^
+                      Built-ins / startup configuration / direnv adapter
+                                           |
+                                Provenance / history / file inspection
 ```
 
-標準の評価規則は対話・非対話で共通とし、入力支援や direnv フックは独立した拡張とする。
+Interactive and non-interactive input share the evaluator. Input assistance and direnv hooks are separate extensions. Environment changes and provenance go through the same update boundary rather than reconstructing sources after the fact.
 
-環境の変更は共通の入口を通し、値と由来を同時に記録する。環境の表示だけを後付けして、変更元が失われる構造を避ける。direnv 連携の詳細は [環境変数設計](environment.md) を参照。
+Pipeline processes run concurrently. Unused descriptors are closed and children reaped even after early termination. Foreground jobs receive terminal ownership; bosh recovers it after termination or suspension.
 
-パイプはプロセスを並行起動して接続する。未使用のファイル記述子を閉じ、途中終了でも待ち続けないようにする。前景ジョブには端末の制御権を渡し、終了・停止後に bosh が回収する。
+### Module boundaries
 
-## 常用への移行基準
+| Module | Responsibility | State |
+|---|---|---|
+| `syntax` | Convert input into tokens and AST without executing commands during parsing | Parser position and depth |
+| `expand` | Preserve quoting while expanding, splitting, and globbing | Expansion depth |
+| `environment` | Update values, attributes, and provenance together | Variable table and value-free history |
+| `shell` / `builtins` | Evaluate AST and select built-ins or external execution | Status, control flow, functions, options |
+| `system` / `jobs` | Manage descriptors, process groups, signals, and terminal ownership | Jobs and saved descriptors |
+| `direnv` | Validate and apply JSON differences; inspect related files | Load paths and file metadata |
+| `terminal` / `main` | Invocation, editing, completion, and input entry points | Interactive input and in-memory history |
 
-プロジェクトへ移動し、Git を操作し、ビルドをパイプで確認し、エディタを開き、中断後も作業を継続できる。環境変数の変更元と direnv の関連ファイルを確認でき、移動後の解除も正しく反映される。
+Concentrate OS-specific unsafe operations in `system`. The fork-based evaluator assumes a single thread; introducing threads requires redesigning process creation.
 
-POSIX の必須項目の実装と条項別テストを完了し、対話・非対話双方の互換性を確認する。テスト成功を認証取得とは表現しない。
+### Variable state and attributes
 
-最初は既存シェルから子シェルとして起動する。次にターミナルの起動コマンドへ設定する。`chsh` によるログインシェル変更は別の検証後とし、現在のシェル設定は実装作業中に自動変更しない。
+Distinguish absent variables, attribute-only unset variables, empty strings, and nonempty values. Values are represented as `Unset`, `Scalar`, and the zsh extensions `Array` and `Map`. Export and readonly are independent attributes.
 
-## 実装前に決める事項
+- `export X` adds the export attribute without assigning an empty string to an unset X.
+- `readonly X` leaves X unset while prohibiting assignment and removal.
+- `${X-word}` uses the fallback only when unset; `${X:-word}` also uses it for an empty string.
+- Only set, exported scalar values are passed to children.
+- `export -p` and `readonly -p` print a bare name when unset and a quoted assignment when set. `set` omits unset entries from its value listing.
+- Ordinary lookup returns None for unset values; attribute operations access the variable table entry. Redeclaring an unset readonly variable must not assign a value.
 
-| 論点 | 決めるための確認 |
+Source metadata describes observed state, not unknown history before inheritance. History stores no secret values, and ordinary `bosh-env` output redacts them. Standard export/set output retains values for compatibility.
+
+### Simple-command evaluation and failures
+
+The evaluator distinguishes assignment words from command words and must implement expansion, redirection, assignment, and execution ordering according to POSIX. Later assignments can see earlier ones. Special built-ins and external commands have different assignment persistence rules. Temporary assignments restore attributes and provenance as well as values.
+
+Implemented behavior: expand ordinary command arguments before applying prefix assignments; then expand and apply assignment right-hand sides sequentially. Save each temporary target once and restore it after expansion, assignment, or command failure. Indexed assignment and append syntax save the whole underlying variable. Redirection ordering and special-built-in details still require conformance work.
+
+Distinguish syntax errors, expansion errors, readonly violations, and execution failures. Do not uniformly convert errors that should terminate a non-interactive shell into ordinary statuses. Extension commands such as file inspection should allow recovery with `||`. Diagnostics must not include expanded secret values.
+
+Saved redirection descriptors must be separate from user descriptors and restored after partial failure. Successful exec replaces the process; exec without arguments retains its redirections. Pipelines run concurrently and release all children and unused descriptors.
+
+### Extension and security boundaries
+
+POSIX is the base language. Added arrays and `[[ ... ]]` follow zsh defaults, with one-based indices, negative indices, quoting, and element boundaries tested independently. Partial support is not full zsh compatibility.
+
+direnv currently runs through explicit synchronization. Validate its entire JSON result before applying changes and leave authorization to direnv. Viewing or editing a file must not execute configuration. Helper-reported paths are supporting metadata, not a complete audit of arbitrary `.envrc` code.
+
+A shell executes arbitrary programs and is not a sandbox. Avoid implicit eval, diagnostics containing secrets, and startup with elevated effective credentials. Bound input size, nesting, and direnv output. Persistent history will require separate rules for permissions and secret input.
+
+## Implementation sequence and acceptance
+
+1. **Variable state:** distinguish unset/empty values, preserve attributes, verify child exports and reusable attribute listings. Implemented with regression tests.
+2. **Assignment and expansion:** sequential assignments and temporary-state restoration are implemented. Complete IFS, parameter operators, arithmetic, and remaining ordering rules clause by clause.
+3. **Standard invocation and built-ins:** implement invocation options, ENV, alias, trap, getopts, and remaining requirements.
+4. **zsh extensions:** expand differential tests for indices, slices, patterns, and regex capture state.
+5. **Daily use:** validate terminal restoration and job control with PTYs; add configuration, history, and automatic direnv synchronization.
+
+Add expected-output tests before each implementation change and demonstrate the original failure. Use normative requirements as the baseline and reference shells as supporting evidence. Unspecified behavior must not become mandatory solely because one shell exhibits it.
+
+Basic checks are `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked`. Terminal/process changes also require a release build and `python3 scripts/test_pty.py`. Completion requires the POSIX clause matrix and zsh extension acceptance tests, not merely a green partial suite.
+
+## Transition to daily use
+
+A user must be able to enter a project, use Git, build through a pipeline, open an editor, interrupt work, and continue. Environment sources and direnv-related files must be inspectable, and leaving a directory must unload the environment correctly.
+
+Complete mandatory POSIX implementation and clause-based tests in both interactive and non-interactive modes. Do not describe passing tests as certification.
+
+Start bosh as a child of an existing shell before changing the terminal launch command. Changing the login shell through `chsh` requires separate validation and is never performed automatically during development.
+
+## Open decisions
+
+| Topic | Required decision or evidence |
 |---|---|
-| 採用済みの基盤 | Rust 1.101.0、libc、serde_json、rustyline。更新時は版と検証結果を記録 |
-| OSの拡張 | 初期対象はLinux。追加OSはプロセスと端末の検証後に対応 |
-| POSIX の実装上の選択 | 規格が実装定義・未規定とする箇所、オプション機能、OS 依存を整理 |
-| 設定形式 | 宣言的な設定と動的な初期化の分担 |
-| 短縮操作の拡張 | 標準のエイリアス・関数に加える入力支援の範囲 |
-| direnv の経路追跡 | サポートする読み込み方法と、追加連携の実現可能性 |
+| Adopted foundation | Rust 1.101.0, libc, serde_json, rustyline; record versions and validation on updates |
+| Additional operating systems | Validate process and terminal behavior before adding targets beyond Linux |
+| POSIX choices | Document implementation-defined, unspecified, optional, and OS-dependent behavior |
+| Configuration format | Divide declarative settings from dynamic initialization |
+| Shortcuts | Define input assistance beyond standard aliases and functions |
+| direnv provenance | Document supported load mechanisms and feasibility of further tracing |
 
-## 参考資料
+## References
 
-- [Bash マニュアル](https://www.gnu.org/software/bash/manual/bash.html)
+- [POSIX Shell Command Language, including export, readonly, and set](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html)
+- [Bash manual](https://www.gnu.org/software/bash/manual/bash.html)
 - [Debian dash](https://packages.debian.org/stable/shells/dash)
 - [ksh93](https://github.com/ksh93/ksh)
-- [zsh マニュアル](https://zsh.sourceforge.io/Doc/Release/)
-- [fish 設計方針](https://fishshell.com/docs/current/design.html)
+- [zsh manual](https://zsh.sourceforge.io/Doc/Release/)
+- [fish design](https://fishshell.com/docs/current/design.html)
 - [Nushell Book](https://www.nushell.sh/book/)
 - [Oils](https://oils.pub/)
 
-## 実装の詳細設計（2026-12-30）
-
-本節を今後の実装の基準とする。POSIX互換は必須の到達条件だが、現在のコードは開発版であり、以下には未実装の設計も含む。実装済みの範囲は[実装状況](implementation-status.md)で区別する。
-
-### モジュールの境界
-
-| モジュール | 入力と責務 | 保持する状態 |
-|---|---|---|
-| `syntax` | 入力をトークンとASTへ変換。解析中はコマンドを実行しない | 解析位置、深さ |
-| `expand` | 引用情報を保持して展開、分割、パス名展開を行う | 展開深さ |
-| `environment` | 値、属性、設定元を一緒に更新する | 変数表、値を含まない変更履歴 |
-| `shell` / `builtins` | ASTを評価し、組み込みと外部実行を選択する | 終了状態、制御フロー、関数、オプション |
-| `system` / `jobs` | FD、プロセス群、シグナル、端末所有権を管理する | ジョブ、復元対象FD |
-| `direnv` | JSON差分を検証して環境へ反映し、関連ファイルを表示する | 読み込み経路とファイル情報 |
-| `terminal` / `main` | 起動引数、入力編集、補完、実行入口を提供する | 対話入力、メモリー内履歴 |
-
-OS依存のunsafe操作はsystem側へ集約する。forkを使う実行器は単一スレッドを前提とし、スレッド導入時は子プロセス生成方式を再設計する。対話入力からもスクリプトからも同じ評価器を呼ぶ。
-
-### 変数の状態と属性
-
-変数は「存在しない」「属性だけがあり未設定」「空文字に設定済み」「非空の値に設定済み」を区別する。値は `Unset`、`Scalar`、zsh拡張の `Array`、`Map` で表す。exportとreadonlyは値とは独立した属性とする。
-
-- `export X` はexport属性を付ける。未設定のXに空文字を代入しない。
-- `readonly X` は未設定のまま代入・削除を禁止する。
-- `${X-word}` は未設定時だけ代替値を使い、`${X:-word}` は空文字でも代替値を使う。
-- 子プロセスへ渡すのはexport属性のある設定済みスカラーだけとする。
-- `export -p` と `readonly -p` は未設定なら名前だけ、設定済みなら引用した代入形式を出力する。`set` の値一覧には未設定の項目を出さない。
-- 通常の参照APIは未設定をNoneとして返し、属性操作は変数表の項目を参照する。未設定のreadonlyを再宣言する際にも値を代入しない。
-
-設定元は現在の値・属性を説明するメタデータであり、親プロセスより前の由来を推測しない。履歴には秘密値を保存せず、`bosh-env`の通常表示は値を伏せる。標準のexport等の出力は互換性のため値を表示する。
-
-### 単純コマンドの評価と失敗
-
-評価器は代入語とコマンド語を区別し、コマンド引数の展開、リダイレクト、代入、実行の順序をPOSIXの規定に照らして管理する。連続する代入では先の代入が後の右辺へ反映される必要がある。特殊組み込みと外部コマンドでは代入が残る範囲を分ける。一時的な代入は値だけでなく属性と設定元も復元する。連続代入の右辺は順に展開・適用し、通常引数は前置代入の適用前に展開する。一時代入の対象名は重複を除いて保存し、右辺展開・代入・コマンド実行が失敗しても復元する。添字付き代入と追記は元の変数全体を保存する。リダイレクトを含む評価順序と特殊組み込みの細則は引き続き適合検証する。
-
-構文エラー、展開エラー、readonly違反、実行失敗を区別する。特殊組み込みで非対話シェルを終了すべきエラーを通常の終了コードに一律変換しない。一方、ファイル確認等の拡張コマンドの失敗は `||` で回復できるようにする。診断に展開済みの秘密値を含めない。
-
-リダイレクトは復元用FDを利用者のFDと分離し、途中失敗でも復元する。exec成功時だけプロセスを置き換え、引数なしexecではリダイレクトを維持する。パイプ内の各処理を並行起動し、全プロセスと不要FDを回収する。
-
-### 拡張とセキュリティの境界
-
-POSIX構文を基盤とし、配列と `[[ ... ]]` の追加構文はzsh既定動作を参照する。配列は1始まり、負の添字、引用と要素境界を独立した受け入れ項目にする。拡張の一部が動くことをzsh完全互換とは扱わない。
-
-direnvは明示的な同期操作から実行し、返されたJSONを検証してから一括反映する。許可判断はdirenvに委ねる。ファイル閲覧・編集だけでは設定を再実行しない。補助スクリプトで取得した経路は補助情報であり、任意の`.envrc`内部を完全に監査できるとは扱わない。
-
-シェルは任意プログラムを実行するため、サンドボックスではない。暗黙のeval、値を含む診断、権限昇格した状態での起動を避け、入力長・再帰・direnv出力に上限を設ける。将来の永続履歴には保存権限と秘密入力の扱いを別途定義する。
-
-### 実装順序と受け入れ基準
-
-1. **変数状態**：未設定と空文字、属性の維持、子へのexport、一覧の再入力を回帰テストにする。本変更で実装する。
-2. **代入と展開**：連続代入と一時環境の復元は実装済み。IFS、パラメーター演算、算術演算の不足を条項単位で埋める。
-3. **標準の実行入口と組み込み**：起動オプション、ENV、alias、trap、getoptsなどを実装する。
-4. **zsh拡張**：添字、スライス、パターン、正規表現の捕捉結果をzshとの比較試験で拡充する。
-5. **常用化**：PTYで端末復元とジョブ制御を検証し、設定・履歴・direnvの自動同期を追加する。
-
-各段階で期待値付きテストを先に追加し、修正前の失敗を確認する。POSIXの規定を基準にし、dashやbashの結果は比較材料として使う。規格で未規定の動作を単一シェルの結果から必須仕様にしない。
-
-基本検証は `cargo fmt --check`、`cargo clippy --locked --all-targets -- -D warnings`、`cargo test --locked`。端末やプロセス制御を変更した場合はreleaseビルドと `python3 scripts/test_pty.py` も実行する。POSIXの条項別確認とzsh拡張の受け入れ試験が完了するまでは、常用版として完了宣言しない。
-
-仕様参照：[POSIX Shell Command Language（export / readonly / set）](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html)。変数属性の設計では、exportとreadonlyの未設定変数の出力規則を参照する。
+The unset-variable model refers to the export/readonly listing rules. Detailed normative verification remains tracked in T01, as described in the POSIX policy.
