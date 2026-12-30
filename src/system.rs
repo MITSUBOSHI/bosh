@@ -32,8 +32,8 @@ pub fn dup2(from: RawFd, to: RawFd) -> io::Result<()> {
         Ok(())
     }
 }
-pub fn duplicate(fd: RawFd) -> io::Result<RawFd> {
-    let n = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 10) };
+pub fn duplicate(fd: RawFd, minimum: RawFd) -> io::Result<RawFd> {
+    let n = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, minimum) };
     if n < 0 {
         Err(io::Error::last_os_error())
     } else {
@@ -254,4 +254,59 @@ pub fn wait_state(pid: i32, nonblocking: bool) -> Option<(i32, bool)> {
     } else {
         (128 + libc::WTERMSIG(status), false)
     })
+}
+
+pub fn install_file(file: std::fs::File, target: i32) -> io::Result<()> {
+    use std::os::fd::{AsRawFd, IntoRawFd};
+    if file.as_raw_fd() == target {
+        if unsafe { libc::fcntl(target, libc::F_SETFD, 0) } < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let _ = file.into_raw_fd();
+        Ok(())
+    } else {
+        dup2(file.as_raw_fd(), target)
+    }
+}
+pub fn read_byte(fd: i32) -> io::Result<Option<u8>> {
+    let mut byte = 0u8;
+    loop {
+        let n = unsafe { libc::read(fd, (&mut byte as *mut u8).cast(), 1) };
+        if n == 0 {
+            return Ok(None);
+        }
+        if n == 1 {
+            return Ok(Some(byte));
+        }
+        let e = io::Error::last_os_error();
+        if e.kind() != io::ErrorKind::Interrupted {
+            return Err(e);
+        }
+    }
+}
+
+static OUTPUT_ERROR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn print(fd: i32, args: std::fmt::Arguments<'_>, newline: bool) {
+    let mut text = std::fmt::format(args);
+    if newline {
+        text.push('\n');
+    }
+    let mut bytes = text.as_bytes();
+    while !bytes.is_empty() {
+        let n = unsafe { libc::write(fd, bytes.as_ptr().cast(), bytes.len()) };
+        if n > 0 {
+            bytes = &bytes[n as usize..];
+            continue;
+        }
+        if n < 0 && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+            continue;
+        }
+        if fd == 1 {
+            OUTPUT_ERROR.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        break;
+    }
+}
+pub fn take_output_error() -> bool {
+    OUTPUT_ERROR.swap(false, std::sync::atomic::Ordering::Relaxed)
 }

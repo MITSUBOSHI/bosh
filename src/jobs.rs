@@ -23,7 +23,7 @@ impl Shell {
         }
         system::foreground(original);
         if !pending.is_empty() {
-            eprintln!("bosh: job stopped [{}]", self.jobs.len() + 1);
+            diagnostic!("bosh: job stopped [{}]", self.jobs.len() + 1);
             self.jobs.push(Job {
                 group: job.group,
                 pids: pending,
@@ -35,7 +35,7 @@ impl Shell {
     pub fn job_control(&mut self, args: &[String]) -> Result<i32> {
         if args[0] == "jobs" {
             for (i, job) in self.jobs.iter().enumerate() {
-                println!(
+                outputln!(
                     "[{}] {} {}",
                     i + 1,
                     job.group,

@@ -25,6 +25,16 @@ impl Field {
 }
 impl Shell {
     pub fn expand(&mut self, raw: &str, mode: Mode) -> Result<Vec<String>> {
+        self.expansion_depth += 1;
+        if self.expansion_depth > 64 {
+            self.expansion_depth -= 1;
+            return Err("expansion nesting limit exceeded".into());
+        }
+        let result = self.expand_inner(raw, mode);
+        self.expansion_depth -= 1;
+        result
+    }
+    fn expand_inner(&mut self, raw: &str, mode: Mode) -> Result<Vec<String>> {
         let chars: Vec<char> = raw.chars().collect();
         let mut fields = vec![Field::default()];
         let mut i = 0;
@@ -117,6 +127,10 @@ impl Shell {
                         {
                             i += 1;
                         }
+                    }
+                    if i > start && chars.get(i) == Some(&'[') {
+                        let end = balanced(&chars, i + 1, '[', ']')?;
+                        i = end + 1;
                     }
                     if i == start {
                         fields.last_mut().unwrap().push("$", quote.is_some(), false);

@@ -47,7 +47,7 @@ impl Shell {
             std::thread::sleep(Duration::from_millis(10));
         };
         if !status.success() {
-            eprintln!("bosh: direnv evaluation failed or is not allowed; environment unchanged");
+            diagnostic!("bosh: direnv evaluation failed or is not allowed; environment unchanged");
             return Ok(1);
         }
         output.seek(SeekFrom::Start(0)).map_err(io_error)?;
@@ -88,9 +88,10 @@ impl Shell {
         }
         let mut files = Vec::new();
         if let Some(Value::Scalar(path)) = next.get("DIRENV_FILE")
-            && !path.is_empty() {
-                files.push(file_record(PathBuf::from(path), None));
-            }
+            && !path.is_empty()
+        {
+            files.push(file_record(PathBuf::from(path), None));
+        }
         if let Some(Value::Scalar(trace)) = next.get("BOSH_DIRENV_TRACE") {
             for entry in trace.lines() {
                 let Some((parent, path)) = entry.split_once(':') else {
@@ -109,16 +110,16 @@ impl Shell {
     }
     pub fn list_env_files(&self) -> i32 {
         if self.env_files.is_empty() {
-            println!("no observed files (direnv helper required for nested files)");
+            outputln!("no observed files (direnv helper required for nested files)");
         }
         for (i, file) in self.env_files.iter().enumerate() {
-            println!(
+            outputln!(
                 "{}: {}",
                 i + 1,
                 crate::builtins::safe(&file.path.to_string_lossy())
             );
             if let Some(parent) = &file.parent {
-                println!(
+                outputln!(
                     "  reported by helper; parent: {}",
                     crate::builtins::safe(&parent.to_string_lossy())
                 );
@@ -139,9 +140,9 @@ impl Shell {
             return Err("expected regular file up to 1 MiB".into());
         }
         if meta.modified().ok() != file.modified {
-            eprintln!("bosh: showing current file, changed since observation");
+            diagnostic!("bosh: showing current file, changed since observation");
         }
-        eprintln!("bosh: file content may contain secrets; displaying without execution");
+        diagnostic!("bosh: file content may contain secrets; displaying without execution");
         let mut text = String::new();
         opened
             .take(1024 * 1024 + 1)
@@ -149,7 +150,7 @@ impl Shell {
             .map_err(io_error)?;
         for line in text.split_inclusive('\n') {
             let line = line.strip_suffix('\n').unwrap_or(line);
-            println!("{}", crate::builtins::safe(line));
+            outputln!("{}", crate::builtins::safe(line));
         }
         Ok(0)
     }

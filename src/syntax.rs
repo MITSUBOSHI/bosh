@@ -69,12 +69,22 @@ pub fn lex(input: &str) -> Result<Vec<String>> {
     let mut quote = None;
     let mut i = 0;
     let mut heredoc_start = 0;
+    let mut in_condition = false;
+    let mut scanned_tokens = 0;
     let flush = |word: &mut String, tokens: &mut Vec<String>| {
         if !word.is_empty() {
             tokens.push(std::mem::take(word));
         }
     };
     while i < chars.len() {
+        for token in &tokens[scanned_tokens..] {
+            if token == "[[" {
+                in_condition = true;
+            } else if token == "]]" {
+                in_condition = false;
+            }
+        }
+        scanned_tokens = tokens.len();
         let c = chars[i];
         if c == '\\' && quote != Some('\'') {
             if i + 1 == chars.len() {
@@ -169,6 +179,21 @@ pub fn lex(input: &str) -> Result<Vec<String>> {
             }
             heredoc_start = tokens.len();
             tokens.push(";".into());
+            continue;
+        }
+        let condition_rhs = in_condition
+            && tokens
+                .last()
+                .is_some_and(|t| matches!(t.as_str(), "=" | "==" | "!=" | "=~"));
+        if condition_rhs && c == '(' {
+            let end = balanced(&chars, i + 1, '(', ')')?;
+            word.extend(chars[i..=end].iter());
+            i = end + 1;
+            continue;
+        }
+        if condition_rhs && matches!(c, '<' | '>') {
+            word.push(c);
+            i += 1;
             continue;
         }
         if ";&|()< >".contains(c) && c != ' ' {
@@ -284,7 +309,12 @@ impl Parser {
     }
     fn and_or(&mut self) -> Result<Node> {
         let mut node = self.pipeline()?;
+        let mut chain = 0;
         while matches!(self.peek(), "&&" | "||") {
+            chain += 1;
+            if chain > 128 {
+                return Err("logical chain limit exceeded".into());
+            }
             let and = self.take()? == "&&";
             self.separators();
             node = Node::And(Box::new(node), Box::new(self.pipeline()?), and);
@@ -305,6 +335,15 @@ impl Parser {
         }
     }
     fn if_tail(&mut self) -> Result<Node> {
+        self.depth += 1;
+        if self.depth > 128 {
+            return Err("syntax nesting limit exceeded".into());
+        }
+        let result = self.if_tail_inner();
+        self.depth -= 1;
+        result
+    }
+    fn if_tail_inner(&mut self) -> Result<Node> {
         let cond = self.list(&["then"])?;
         self.expect("then")?;
         let yes = self.list(&["else", "elif", "fi"])?;
@@ -323,6 +362,15 @@ impl Parser {
         Ok(Node::If(Box::new(cond), Box::new(yes), no))
     }
     fn command(&mut self) -> Result<Node> {
+        self.depth += 1;
+        if self.depth > 128 {
+            return Err("syntax nesting limit exceeded".into());
+        }
+        let result = self.command_inner();
+        self.depth -= 1;
+        result
+    }
+    fn command_inner(&mut self) -> Result<Node> {
         let node = match self.peek() {
             "if" => {
                 self.take()?;
@@ -480,14 +528,24 @@ impl Parser {
     }
     fn cond_or(&mut self) -> Result<Condition> {
         let mut c = self.cond_and()?;
+        let mut chain = 0;
         while self.eat("||") {
+            chain += 1;
+            if chain > 128 {
+                return Err("logical chain limit exceeded".into());
+            }
             c = Condition::Or(Box::new(c), Box::new(self.cond_and()?));
         }
         Ok(c)
     }
     fn cond_and(&mut self) -> Result<Condition> {
         let mut c = self.cond_atom()?;
+        let mut chain = 0;
         while self.eat("&&") {
+            chain += 1;
+            if chain > 128 {
+                return Err("logical chain limit exceeded".into());
+            }
             c = Condition::And(Box::new(c), Box::new(self.cond_atom()?));
         }
         Ok(c)

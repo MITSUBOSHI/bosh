@@ -200,3 +200,75 @@ fn positional_arguments_and_empty_at() {
         "before\nafter\n",
     );
 }
+
+#[test]
+fn condition_rhs_substitution_runs_once() {
+    let out = run("[[ x == $(echo evaluated >&2; echo x) ]]");
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stderr), "evaluated\n");
+}
+#[test]
+fn descriptor_redirection_survives_file_drop() {
+    stdout(
+        "3</dev/null sh -c 'test -e /proc/self/fd/3'; echo $?",
+        "0\n",
+    );
+    stdout(
+        "3</dev/null 10</dev/null sh -c 'test -e /proc/self/fd/3 && test -e /proc/self/fd/10'; echo $?",
+        "0\n",
+    );
+}
+#[test]
+fn read_does_not_consume_the_following_program_input() {
+    stdout(
+        "printf 'first\\nsecond\\n' | { read x; cat; echo \"$x\"; }",
+        "second\nfirst\n",
+    );
+}
+#[test]
+fn exec_replaces_shell() {
+    stdout("exec true; echo should-not-run", "");
+}
+#[test]
+fn non_utf8_values_are_not_logged() {
+    use std::os::unix::ffi::OsStringExt;
+    let out = Command::new(env!("CARGO_BIN_EXE_bosh"))
+        .env(
+            "TOKEN",
+            std::ffi::OsString::from_vec(b"secret-\xff".to_vec()),
+        )
+        .args(["-c", ":"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("secret"));
+}
+
+#[test]
+fn bare_exec_does_not_retain_a_later_redirection() {
+    stdout("exec; : >/dev/null; echo visible", "visible\n");
+}
+#[test]
+fn builtin_write_failure_is_not_a_panic_or_a_leak() {
+    let out = run("pwd >/dev/full; echo reached");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "reached\n");
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("panicked"));
+}
+
+#[test]
+fn syntax_nesting_limits_fail_without_abort() {
+    let code = format!("{}true{}", "f() ".repeat(500), "");
+    assert_eq!(run(&code).status.code(), Some(2));
+    let code = std::iter::repeat_n("true", 2000)
+        .collect::<Vec<_>>()
+        .join(" && ");
+    assert_eq!(run(&code).status.code(), Some(2));
+}
+#[test]
+fn zsh_unbraced_index_and_regex_capture() {
+    stdout(
+        "a=(one two); printf '%s\\n' $a[2]; [[ ab12 =~ ([a-z]+)([0-9]+) ]] && printf '%s\\n' $match[1]",
+        "two\nab\n",
+    );
+}

@@ -4,7 +4,7 @@ use crate::{
     syntax::{self, Result},
     system,
 };
-use std::{collections::BTreeMap, io::BufRead};
+use std::collections::BTreeMap;
 impl Shell {
     pub fn builtin(&mut self, args: &[String]) -> Option<Result<i32>> {
         let result = match args[0].as_str() {
@@ -33,10 +33,33 @@ impl Shell {
                 self.flow = Flow::Continue;
                 Ok(0)
             }
+            "exec" => {
+                if args.len() == 1 {
+                    self.retain_redirections = true;
+                    Ok(0)
+                } else {
+                    use std::os::unix::process::CommandExt;
+                    let mut command = std::process::Command::new(&args[1]);
+                    command
+                        .args(&args[2..])
+                        .env_clear()
+                        .envs(self.env.exports());
+                    system::prepare_command(&mut command);
+                    let e = command.exec();
+                    let code = if e.kind() == std::io::ErrorKind::NotFound {
+                        127
+                    } else {
+                        126
+                    };
+                    diagnostic!("bosh: exec failed ({:?})", e.kind());
+                    self.flow = Flow::Exit(code);
+                    Ok(code)
+                }
+            }
             "cd" => self.cd(args),
             "pwd" => match std::env::current_dir() {
                 Ok(p) => {
-                    println!("{}", p.display());
+                    outputln!("{}", p.display());
                     Ok(0)
                 }
                 Err(e) => Err(io_error(e)),
@@ -110,7 +133,7 @@ impl Shell {
         };
         let old = std::env::current_dir().map_err(io_error)?;
         if let Err(e) = std::env::set_current_dir(&target) {
-            eprintln!("bosh: cd: {:?}", e.kind());
+            diagnostic!("bosh: cd: {:?}", e.kind());
             return Ok(1);
         }
         self.env
@@ -126,7 +149,7 @@ impl Shell {
             }
         }
         if arg.is_some_and(|s| s == "-") {
-            println!("{new}");
+            outputln!("{new}");
         }
         Ok(0)
     }
@@ -135,7 +158,7 @@ impl Shell {
         if args.len() == 1 || args.get(1).is_some_and(|s| s == "-p") {
             for (k, v) in &self.env.vars {
                 if (export && v.exported) || (!export && v.readonly) {
-                    println!("{} {}={}", args[0], k, quote(&v.value.scalar()));
+                    outputln!("{} {}={}", args[0], k, quote(&v.value.scalar()));
                 }
             }
             return Ok(0);
@@ -190,7 +213,7 @@ impl Shell {
     fn set(&mut self, args: &[String]) -> Result<i32> {
         if args.len() == 1 {
             for (k, v) in &self.env.vars {
-                println!("{}={}", k, quote(&v.value.scalar()));
+                outputln!("{}={}", k, quote(&v.value.scalar()));
             }
             return Ok(0);
         }
@@ -255,7 +278,7 @@ impl Shell {
             Some("explain") => {
                 let key = args.get(2).ok_or("variable name required")?;
                 if let Some(v) = self.env.vars.get(key) {
-                    println!(
+                    outputln!(
                         "name: {}\nvalue: [redacted]\nexported: {}\nreadonly: {}\nsource: {}",
                         safe(key),
                         v.exported,
@@ -264,7 +287,7 @@ impl Shell {
                     );
                     Ok(0)
                 } else {
-                    println!("unset");
+                    outputln!("unset");
                     Ok(1)
                 }
             }
@@ -272,14 +295,14 @@ impl Shell {
                 let key = args.get(2).ok_or("variable name required")?;
                 for (k, s) in &self.env.history {
                     if k == key {
-                        println!("{}: {}", safe(k), safe(s));
+                        outputln!("{}: {}", safe(k), safe(s));
                     }
                 }
                 Ok(0)
             }
             Some("list") => {
                 for (k, v) in &self.env.vars {
-                    println!("{}\t{}\t{}", safe(k), v.exported, safe(&v.source));
+                    outputln!("{}\t{}\t{}", safe(k), v.exported, safe(&v.source));
                 }
                 Ok(0)
             }
@@ -287,15 +310,27 @@ impl Shell {
         }
     }
     fn read(&mut self, args: &[String]) -> Result<i32> {
-        let mut line = String::new();
-        let count = std::io::stdin()
-            .lock()
-            .read_line(&mut line)
-            .map_err(io_error)?;
-        if count == 0 {
-            return Ok(1);
+        let raw = args.iter().any(|a| a == "-r");
+        let mut bytes = Vec::new();
+        let mut escaped = false;
+        let mut complete = false;
+        while let Some(byte) = system::read_byte(0).map_err(io_error)? {
+            if !raw && !escaped && byte == b'\\' {
+                escaped = true;
+                continue;
+            }
+            if byte == b'\n' {
+                if escaped {
+                    escaped = false;
+                    continue;
+                }
+                complete = true;
+                break;
+            }
+            bytes.push(byte);
+            escaped = false;
         }
-        line = line.trim_end_matches('\n').into();
+        let line = String::from_utf8(bytes).map_err(|_| "non-UTF-8 input is not supported yet")?;
         let names = args
             .iter()
             .skip(1)
@@ -308,7 +343,7 @@ impl Shell {
         for name in names {
             self.assign(name, words.next().unwrap_or("").into())?;
         }
-        Ok(0)
+        Ok(if complete { 0 } else { 1 })
     }
 }
 fn quote(s: &str) -> String {

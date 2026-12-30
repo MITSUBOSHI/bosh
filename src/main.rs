@@ -1,3 +1,9 @@
+macro_rules! outputln {
+    ($($arg:tt)*) => { crate::system::print(1, format_args!($($arg)*), true) };
+}
+macro_rules! diagnostic {
+    ($($arg:tt)*) => { crate::system::print(2, format_args!($($arg)*), true) };
+}
 mod builtins;
 mod direnv;
 mod environment;
@@ -6,26 +12,41 @@ mod jobs;
 mod shell;
 mod syntax;
 mod system;
+mod terminal;
 use shell::{Flow, Shell};
-use std::io::{self, IsTerminal, Read, Write};
+use std::io::{self, IsTerminal, Read};
 fn main() {
     std::process::exit(entry());
 }
 fn entry() -> i32 {
     if system::privilege_mismatch() {
-        eprintln!("bosh: refusing elevated effective credentials");
+        diagnostic!("bosh: refusing elevated effective credentials");
         return 126;
     }
-    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if std::env::vars_os().any(|(k, v)| k.into_string().is_err() || v.into_string().is_err()) {
+        diagnostic!("bosh: non-UTF-8 environment is not supported yet");
+        return 2;
+    }
+    let args = match std::env::args_os()
+        .skip(1)
+        .map(|s| s.into_string())
+        .collect::<std::result::Result<Vec<_>, _>>()
+    {
+        Ok(args) => args,
+        Err(_) => {
+            diagnostic!("bosh: non-UTF-8 argument is not supported yet");
+            return 2;
+        }
+    };
     if args.first().is_some_and(|s| s == "--version") {
-        println!(
+        outputln!(
             "bosh {} (development; POSIX conformance incomplete)",
             env!("CARGO_PKG_VERSION")
         );
         return 0;
     }
     if args.first().is_some_and(|s| s == "--help") {
-        println!(
+        outputln!(
             "usage: bosh [-c COMMAND [NAME [ARG...]]] | [FILE [ARG...]] | -i | -s\nDevelopment shell. No startup files or history are loaded automatically."
         );
         return 0;
@@ -34,7 +55,7 @@ fn entry() -> i32 {
     let input = match args.first().map(String::as_str) {
         Some("-c") => {
             let Some(code) = args.get(1) else {
-                eprintln!("bosh: -c requires a command");
+                diagnostic!("bosh: -c requires a command");
                 return 2;
             };
             if let Some(name) = args.get(2) {
@@ -59,7 +80,7 @@ fn entry() -> i32 {
             match std::fs::read_to_string(file) {
                 Ok(text) => Some(text),
                 Err(e) => {
-                    eprintln!("bosh: cannot read script ({:?})", e.kind());
+                    diagnostic!("bosh: cannot read script ({:?})", e.kind());
                     return 126;
                 }
             }
@@ -72,7 +93,7 @@ fn entry() -> i32 {
             }
         }
         _ => {
-            eprintln!("bosh: unsupported option");
+            diagnostic!("bosh: unsupported option");
             return 2;
         }
     };
@@ -83,29 +104,54 @@ fn entry() -> i32 {
                 _ => c,
             },
             Err(e) => {
-                eprintln!("bosh: {e}");
+                diagnostic!("bosh: {e}");
                 2
             }
         }
     } else {
         shell.interactive = true;
         system::interactive_signals();
+        let config = rustyline::Config::builder()
+            .max_history_size(1000)
+            .unwrap()
+            .history_ignore_space(true)
+            .build();
+        let mut editor = match rustyline::Editor::<
+            terminal::InputHelper,
+            rustyline::history::MemHistory,
+        >::with_config(config)
+        {
+            Ok(e) => e,
+            Err(_) => {
+                diagnostic!("bosh: cannot initialize terminal");
+                return 2;
+            }
+        };
+        editor.set_helper(Some(terminal::InputHelper::new(shell.env.text("PATH"))));
         let mut buffer = String::new();
         loop {
             shell.reap_jobs();
-            eprint!("{}", if buffer.is_empty() { "bosh$ " } else { "> " });
-            let _ = io::stderr().flush();
-            let mut line = String::new();
-            match io::stdin().read_line(&mut line) {
-                Ok(0) => break,
-                Ok(_) => {}
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => {
+            if let Some(helper) = editor.helper_mut() {
+                helper.path = shell.env.text("PATH");
+            }
+            let line = match editor.readline(if buffer.is_empty() { "bosh$ " } else { "> " }) {
+                Ok(line) => line,
+                Err(rustyline::error::ReadlineError::Interrupted) => {
                     buffer.clear();
+                    shell.status = 130;
                     continue;
                 }
-                Err(_) => break,
+                Err(rustyline::error::ReadlineError::Eof) => break,
+                Err(_) => {
+                    diagnostic!("bosh: terminal input failed");
+                    break;
+                }
+            };
+            if !line.starts_with(' ') {
+                let _ = editor.add_history_entry(line.as_str());
             }
             buffer.push_str(&line);
+            buffer.push('\n');
             match syntax::parse(&buffer) {
                 Err(e)
                     if e.starts_with("incomplete")
@@ -117,12 +163,12 @@ fn entry() -> i32 {
                     continue;
                 }
                 Err(e) => {
-                    eprintln!("bosh: {e}");
+                    diagnostic!("bosh: {e}");
                     shell.status = 2;
                 }
                 Ok(node) => {
                     if let Err(e) = shell.eval(&node) {
-                        eprintln!("bosh: {e}");
+                        diagnostic!("bosh: {e}");
                         shell.status = 2;
                     }
                 }
@@ -139,7 +185,7 @@ fn entry() -> i32 {
 fn read_stdin() -> String {
     let mut text = String::new();
     if io::stdin().read_to_string(&mut text).is_err() {
-        eprintln!("bosh: cannot read UTF-8 input");
+        diagnostic!("bosh: cannot read UTF-8 input");
         std::process::exit(2);
     }
     text

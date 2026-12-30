@@ -8,10 +8,7 @@ use std::{
     collections::BTreeMap,
     fs::{File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
-    os::{
-        fd::{AsRawFd, FromRawFd},
-        unix::process::ExitStatusExt,
-    },
+    os::{fd::FromRawFd, unix::process::ExitStatusExt},
     process::Command,
 };
 
@@ -38,6 +35,9 @@ pub struct Shell {
     pub errexit: bool,
     pub pipefail: bool,
     pub tested: usize,
+    pub retain_redirections: bool,
+    pub reserved_fds: Vec<i32>,
+    pub expansion_depth: usize,
     pub noglob: bool,
     pub last_background: Option<i32>,
     pub jobs: Vec<crate::jobs::Job>,
@@ -60,6 +60,9 @@ impl Shell {
             errexit: false,
             pipefail: false,
             tested: 0,
+            retain_redirections: false,
+            reserved_fds: Vec::new(),
+            expansion_depth: 0,
             noglob: false,
             last_background: None,
             jobs: vec![],
@@ -68,6 +71,9 @@ impl Shell {
         }
     }
     pub fn run(&mut self, text: &str) -> Result<i32> {
+        if text.len() > 16 * 1024 * 1024 {
+            return Err("script size limit exceeded".into());
+        }
         let ast = syntax::parse(text)?;
         self.eval(&ast)
     }
@@ -77,7 +83,10 @@ impl Shell {
             self.depth -= 1;
             return Err("execution nesting limit exceeded".into());
         }
-        let result = self.eval_inner(node);
+        let mut result = self.eval_inner(node);
+        if system::take_output_error() {
+            result = Ok(1);
+        }
         self.depth -= 1;
         if let Ok(code) = result {
             if code != 0
@@ -171,8 +180,16 @@ impl Shell {
                 Ok(0)
             }
             Node::Redirect(node, redirs) => {
-                let guard = self.redirect(redirs)?;
+                let mut guard = self.redirect(redirs)?;
+                let saved_count = self.reserved_fds.len();
+                self.reserved_fds
+                    .extend(guard.0.iter().filter_map(|(_, fd)| *fd));
                 let result = self.eval(node);
+                self.reserved_fds.truncate(saved_count);
+                if self.retain_redirections {
+                    guard.commit();
+                    self.retain_redirections = false;
+                }
                 drop(guard);
                 result
             }
@@ -285,7 +302,7 @@ impl Shell {
             let code = match self.eval(node) {
                 Ok(c) => c,
                 Err(e) => {
-                    eprintln!("bosh: {e}");
+                    diagnostic!("bosh: {e}");
                     2
                 }
             };
@@ -339,7 +356,7 @@ impl Shell {
                     let code = match self.eval(node) {
                         Ok(c) => c,
                         Err(e) => {
-                            eprintln!("bosh: {e}");
+                            diagnostic!("bosh: {e}");
                             2
                         }
                     };
@@ -408,7 +425,7 @@ impl Shell {
             let code = match self.eval(&node) {
                 Ok(c) => c,
                 Err(e) => {
-                    eprintln!("bosh: {e}");
+                    diagnostic!("bosh: {e}");
                     2
                 }
             };
@@ -429,7 +446,17 @@ impl Shell {
     }
     fn redirect(&mut self, redirs: &[Redirect]) -> Result<FdGuard> {
         let mut guard = FdGuard(Vec::new());
+        let minimum = redirs
+            .iter()
+            .map(|r| r.fd)
+            .max()
+            .unwrap_or(2)
+            .saturating_add(1)
+            .max(10);
         for redir in redirs {
+            if self.reserved_fds.contains(&redir.fd) {
+                return Err("file descriptor is internal".into());
+            }
             if !(0..=1023).contains(&redir.fd) {
                 return Err("file descriptor outside supported range".into());
             }
@@ -448,7 +475,7 @@ impl Shell {
             } else {
                 self.one(&redir.word)?
             };
-            let old = match system::duplicate(redir.fd) {
+            let old = match system::duplicate(redir.fd, minimum) {
                 Ok(fd) => Some(fd),
                 Err(e) if e.raw_os_error() == Some(libc::EBADF) => None,
                 Err(e) => return Err(io_error(e)),
@@ -461,6 +488,14 @@ impl Shell {
                     let fd = value
                         .parse::<i32>()
                         .map_err(|_| "invalid file descriptor")?;
+                    if self.reserved_fds.contains(&fd)
+                        || guard.0.iter().any(|(_, saved)| *saved == Some(fd))
+                    {
+                        return Err("file descriptor is internal".into());
+                    }
+                    if !(0..=1023).contains(&fd) {
+                        return Err("file descriptor outside supported range".into());
+                    }
                     system::dup2(fd, redir.fd).map_err(io_error)?;
                 }
                 continue;
@@ -469,7 +504,7 @@ impl Shell {
                 let mut file = system::anonymous_file().map_err(io_error)?;
                 file.write_all(value.as_bytes()).map_err(io_error)?;
                 file.seek(SeekFrom::Start(0)).map_err(io_error)?;
-                system::dup2(file.as_raw_fd(), redir.fd).map_err(io_error)?;
+                system::install_file(file, redir.fd).map_err(io_error)?;
                 continue;
             }
             let mut opts = OpenOptions::new();
@@ -489,11 +524,12 @@ impl Shell {
                 _ => return Err("unsupported redirection".into()),
             };
             let file = opts.open(value).map_err(io_error)?;
-            system::dup2(file.as_raw_fd(), redir.fd).map_err(io_error)?;
+            system::install_file(file, redir.fd).map_err(io_error)?;
         }
         Ok(guard)
     }
     fn simple(&mut self, words: &[String]) -> Result<i32> {
+        self.retain_redirections = false;
         let mut assignments = Vec::new();
         let mut start = 0;
         for word in words {
@@ -649,7 +685,7 @@ impl Shell {
                 }
             }
             Err(e) => {
-                eprintln!("bosh: cannot execute command ({:?})", e.kind());
+                diagnostic!("bosh: cannot execute command ({:?})", e.kind());
                 Ok(if e.kind() == std::io::ErrorKind::NotFound {
                     127
                 } else {
@@ -690,11 +726,14 @@ impl Shell {
                     });
                 }
                 let op = &words[1];
-                let rhs = self.one(&words[2])?;
+                let rhs = if matches!(op.as_str(), "=" | "==" | "!=") {
+                    self.expand(&words[2], Mode::Pattern)?.join(" ")
+                } else {
+                    self.one(&words[2])?
+                };
                 match op.as_str() {
                     "=" | "==" | "!=" => {
-                        let p = self.expand(&words[2], Mode::Pattern)?.join(" ");
-                        let yes = system::pattern(&p, &first);
+                        let yes = system::pattern(&rhs, &first);
                         Ok(if op == "!=" { !yes } else { yes })
                     }
                     "<" => Ok(first < rhs),
@@ -710,12 +749,27 @@ impl Shell {
                             )?;
                             self.env.set(
                                 "MBEGIN",
-                                Value::Scalar((first[..whole.0].chars().count() + 1).to_string()),
+                                Value::Scalar(
+                                    (first
+                                        .get(..whole.0)
+                                        .ok_or("regex character boundary mismatch")?
+                                        .chars()
+                                        .count()
+                                        + 1)
+                                    .to_string(),
+                                ),
                                 "regex match",
                             )?;
                             self.env.set(
                                 "MEND",
-                                Value::Scalar(first[..whole.1].chars().count().to_string()),
+                                Value::Scalar(
+                                    first
+                                        .get(..whole.1)
+                                        .ok_or("regex character boundary mismatch")?
+                                        .chars()
+                                        .count()
+                                        .to_string(),
+                                ),
                                 "regex match",
                             )?;
                             let captures = matches
@@ -769,6 +823,16 @@ impl Drop for FdGuard {
                 system::close(*saved);
             } else {
                 system::close(*fd);
+            }
+        }
+    }
+}
+
+impl FdGuard {
+    fn commit(&mut self) {
+        for (_, saved) in self.0.drain(..) {
+            if let Some(fd) = saved {
+                system::close(fd);
             }
         }
     }
