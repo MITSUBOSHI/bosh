@@ -201,9 +201,22 @@ impl Shell {
                 self.args = args[i..].to_vec();
                 return Ok(0);
             }
+            if args[i] == "-o" || args[i] == "+o" {
+                let option = args.get(i + 1).ok_or("set -o requires option")?;
+                match option.as_str() {
+                    "pipefail" => self.pipefail = on,
+                    "errexit" => self.errexit = on,
+                    "nounset" => self.nounset = on,
+                    "noglob" => self.noglob = on,
+                    _ => return Err("unsupported shell option".into()),
+                }
+                i += 2;
+                continue;
+            }
             for c in args[i][1..].chars() {
                 match c {
                     'u' => self.nounset = on,
+                    'e' => self.errexit = on,
                     'f' => self.noglob = on,
                     _ => return Err("unsupported set option".into()),
                 }

@@ -46,8 +46,8 @@ impl Shell {
                     quote = None;
                 } else {
                     quote = Some('"');
+                    fields.last_mut().unwrap().keep = true;
                 }
-                fields.last_mut().unwrap().keep = true;
                 i += 1;
                 continue;
             }
@@ -124,7 +124,7 @@ impl Shell {
                     }
                     chars[start..i].iter().collect()
                 };
-                star = name == "*" || name.ends_with("[*]");
+                star = name != "@" && !name.ends_with("[@]");
                 let (v, m) = self.parameter(&name)?;
                 values = v;
                 many = m;
@@ -147,10 +147,8 @@ impl Shell {
                     .unwrap()
                     .push(&values.join(&sep), true, false);
             } else if many {
-                if values.is_empty() {
-                    if fields.last().is_some_and(|f| f.chars.is_empty()) {
-                        fields.last_mut().unwrap().keep = false;
-                    }
+                if values.is_empty() && fields.last().is_some_and(|f| f.chars.is_empty()) {
+                    fields.last_mut().unwrap().keep = false;
                 }
                 for (j, value) in values.iter().enumerate() {
                     if j > 0 {

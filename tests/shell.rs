@@ -123,3 +123,80 @@ fn unknown_command_returns_127() {
         Some(127)
     );
 }
+
+#[test]
+fn here_document_and_quoted_delimiter() {
+    stdout(
+        "name=world\ncat <<END\nhello $name\nEND\ncat <<'END'\n$name\nEND\n",
+        "hello world\n$name\n",
+    );
+}
+#[test]
+fn case_patterns_and_arithmetic() {
+    stdout(
+        "x=notes.txt; case $x in *.rs) echo rust;; *.txt|*.md) echo text;; *) echo other;; esac; echo $((2+3*4))",
+        "text\n14\n",
+    );
+}
+#[test]
+fn errexit_and_pipefail_are_explicit() {
+    let out = run("set -e; false; echo should-not-run");
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    stdout(
+        "set -e; false || echo recovered; if false; then echo no; fi; echo done",
+        "recovered\ndone\n",
+    );
+    assert_eq!(run("set -o pipefail; false | true").status.code(), Some(1));
+}
+#[test]
+fn glob_escaping_keeps_literal_metacharacters() {
+    stdout("printf '%s\\n' '*literal*'", "*literal*\n");
+}
+#[test]
+fn zsh_arrays_and_conditions_differential() {
+    let cases = [
+        "a=(one '' 'three four'); printf '<%s>\\n' \"${a[@]}\"",
+        "a=(one two three); a[2]=changed; printf '%s\\n' \"${a[-1]}\" \"${a[2]}\" \"${a[0]}\"",
+        "a=(one two three); printf '%s\\n' \"${a[1,2]}\"",
+        "typeset -A colors; colors=(sky blue grass green); printf '%s\\n' \"${colors[sky]}\"",
+        "[[ 'abc def' == a* && ! -z 'x y' ]] && echo yes",
+        "[[ 'ab12' =~ '([a-z]+)([0-9]+)' ]] && printf '%s\\n' \"$MATCH\" \"${match[1]}\"",
+    ];
+    for code in cases {
+        let reference = Command::new("zsh")
+            .args(["-f", "-c", code])
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .output()
+            .expect("zsh is required for compatibility tests");
+        let actual = run(code);
+        assert_eq!(
+            actual.status.code(),
+            reference.status.code(),
+            "{code}\n{}",
+            String::from_utf8_lossy(&actual.stderr)
+        );
+        assert_eq!(actual.stdout, reference.stdout, "{code}");
+    }
+}
+#[test]
+fn bracket_array_index_cannot_run_inherited_code() {
+    let out = run("a=(one two); index='$(echo injected >&2)'; printf '%s' \"${a[index]}\"");
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("injected"));
+}
+#[test]
+fn zero_index_assignment_is_rejected() {
+    assert!(!run("a=(one); a[0]=two").status.success());
+}
+#[test]
+fn positional_arguments_and_empty_at() {
+    stdout(
+        "set -- 'a b' c; printf '<%s>\\n' \"$@\"; shift; echo \"$#:$1\"",
+        "<a b>\n<c>\n1:c\n",
+    );
+    stdout(
+        "set --; printf '%s\\n' before \"$@\" after",
+        "before\nafter\n",
+    );
+}

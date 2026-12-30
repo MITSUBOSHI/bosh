@@ -11,6 +11,7 @@ pub enum Node {
     While(Box<Node>, Box<Node>, bool),
     For(String, Option<Vec<String>>, Box<Node>),
     Function(String, Box<Node>),
+    Case(String, Vec<(Vec<String>, Node)>),
     Conditional(Condition),
     Background(Box<Node>),
 }
@@ -67,6 +68,7 @@ pub fn lex(input: &str) -> Result<Vec<String>> {
     let mut word = String::new();
     let mut quote = None;
     let mut i = 0;
+    let mut heredoc_start = 0;
     let flush = |word: &mut String, tokens: &mut Vec<String>| {
         if !word.is_empty() {
             tokens.push(std::mem::take(word));
@@ -120,8 +122,53 @@ pub fn lex(input: &str) -> Result<Vec<String>> {
         }
         if c == '\n' {
             flush(&mut word, &mut tokens);
-            tokens.push(";".into());
             i += 1;
+            let end = tokens.len();
+            for t in heredoc_start..end {
+                let op = tokens[t].trim_start_matches(|c: char| c.is_ascii_digit());
+                if !matches!(op, "<<" | "<<-") {
+                    continue;
+                }
+                let strip = op == "<<-";
+                let raw = tokens
+                    .get(t + 1)
+                    .ok_or("missing here-document delimiter")?
+                    .clone();
+                let quoted = raw.contains(['\'', '"', '\\']);
+                let delimiter = raw.replace(['\'', '"', '\\'], "");
+                let mut body = String::new();
+                let mut found = false;
+                while i < chars.len() {
+                    let start = i;
+                    while i < chars.len() && chars[i] != '\n' {
+                        i += 1;
+                    }
+                    let line: String = chars[start..i].iter().collect();
+                    let line = if strip {
+                        line.trim_start_matches('\t')
+                    } else {
+                        &line
+                    };
+                    let newline = i < chars.len();
+                    if newline {
+                        i += 1;
+                    }
+                    if line == delimiter {
+                        found = true;
+                        break;
+                    }
+                    body.push_str(line);
+                    if newline {
+                        body.push('\n');
+                    }
+                }
+                if !found {
+                    return Err("incomplete here-document".into());
+                }
+                tokens[t + 1] = format!("\0{}{}", if quoted { 'q' } else { 'e' }, body);
+            }
+            heredoc_start = tokens.len();
+            tokens.push(";".into());
             continue;
         }
         if ";&|()< >".contains(c) && c != ' ' {
@@ -136,6 +183,10 @@ pub fn lex(input: &str) -> Result<Vec<String>> {
             ) {
                 i += 1;
                 op.push(chars[i]);
+            }
+            if op == "<<" && chars.get(i + 1) == Some(&'-') {
+                i += 1;
+                op.push('-');
             }
             if (c == '>' || c == '<')
                 && !word.is_empty()
@@ -285,6 +336,31 @@ impl Parser {
                 self.expect("done")?;
                 Node::While(Box::new(cond), Box::new(body), until)
             }
+            "case" => {
+                self.take()?;
+                let word = self.take()?;
+                self.separators();
+                self.expect("in")?;
+                self.separators();
+                let mut arms = Vec::new();
+                while !matches!(self.peek(), "esac" | "") {
+                    self.eat("(");
+                    let mut patterns = vec![self.take()?];
+                    while self.eat("|") {
+                        patterns.push(self.take()?);
+                    }
+                    self.expect(")")?;
+                    let body = self.list(&[";;", "esac"])?;
+                    arms.push((patterns, body));
+                    if self.eat(";;") {
+                        self.separators();
+                    } else {
+                        break;
+                    }
+                }
+                self.expect("esac")?;
+                Node::Case(word, arms)
+            }
             "for" => {
                 self.take()?;
                 let name = self.take()?;
@@ -381,14 +457,15 @@ impl Parser {
     }
     fn redir_start(&self) -> bool {
         let op = self.peek().trim_start_matches(|c: char| c.is_ascii_digit());
-        matches!(op, "<" | ">" | ">>" | ">&" | "<&" | ">|" | "<>" | "<<")
+        matches!(
+            op,
+            "<" | ">" | ">>" | ">&" | "<&" | ">|" | "<>" | "<<" | "<<-"
+        )
     }
     fn redirect(&mut self) -> Result<Redirect> {
         let token = self.take()?;
         let op = token.trim_start_matches(|c: char| c.is_ascii_digit());
-        if op == "<<" {
-            return Err("here-document is not implemented yet".into());
-        }
+
         let prefix = &token[..token.len() - op.len()];
         let fd = if prefix.is_empty() {
             if op.starts_with('<') { 0 } else { 1 }

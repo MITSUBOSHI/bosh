@@ -103,7 +103,8 @@ pub fn pattern(pattern: &str, value: &str) -> bool {
     };
     unsafe { libc::fnmatch(p.as_ptr(), v.as_ptr(), 0) == 0 }
 }
-pub fn regex(pattern: &str, value: &str) -> Result<Option<Vec<Option<(usize, usize)>>>, String> {
+pub type RegexMatches = Vec<Option<(usize, usize)>>;
+pub fn regex(pattern: &str, value: &str) -> Result<Option<RegexMatches>, String> {
     let p = CString::new(pattern).map_err(|_| "NUL in regex")?;
     let v = CString::new(value).map_err(|_| "NUL in regex input")?;
     let mut compiled = std::mem::MaybeUninit::<libc::regex_t>::uninit();
@@ -177,4 +178,15 @@ pub fn glob(pattern: &str) -> Vec<String> {
 }
 pub fn readable(path: &str, mode: i32) -> bool {
     CString::new(path).is_ok_and(|p| unsafe { libc::access(p.as_ptr(), mode) == 0 })
+}
+
+pub fn anonymous_file() -> io::Result<std::fs::File> {
+    use std::os::fd::FromRawFd;
+    let name = c"bosh-heredoc";
+    let fd = unsafe { libc::memfd_create(name.as_ptr(), libc::MFD_CLOEXEC) };
+    if fd < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(unsafe { std::fs::File::from_raw_fd(fd) })
+    }
 }

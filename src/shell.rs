@@ -7,7 +7,7 @@ use crate::{
 use std::{
     collections::BTreeMap,
     fs::{File, OpenOptions},
-    io::{Read, Write},
+    io::{Read, Seek, SeekFrom, Write},
     os::{
         fd::{AsRawFd, FromRawFd},
         unix::process::ExitStatusExt,
@@ -34,6 +34,9 @@ pub struct Shell {
     pub flow: Flow,
     pub functions: BTreeMap<String, Node>,
     pub nounset: bool,
+    pub errexit: bool,
+    pub pipefail: bool,
+    pub tested: usize,
     pub noglob: bool,
     pub last_background: Option<i32>,
     pub jobs: Vec<i32>,
@@ -52,6 +55,9 @@ impl Shell {
             flow: Flow::None,
             functions: BTreeMap::new(),
             nounset: false,
+            errexit: false,
+            pipefail: false,
+            tested: 0,
             noglob: false,
             last_background: None,
             jobs: vec![],
@@ -72,6 +78,20 @@ impl Shell {
         let result = self.eval_inner(node);
         self.depth -= 1;
         if let Ok(code) = result {
+            if code != 0
+                && self.errexit
+                && self.tested == 0
+                && !matches!(
+                    node,
+                    Node::And(..)
+                        | Node::If(..)
+                        | Node::While(..)
+                        | Node::Pipe(_, true)
+                        | Node::List(_)
+                )
+            {
+                self.flow = Flow::Exit(code);
+            }
             self.status = code;
         }
         result
@@ -89,7 +109,10 @@ impl Shell {
                 Ok(code)
             }
             Node::And(a, b, and) => {
-                let code = self.eval(a)?;
+                self.tested += 1;
+                let result = self.eval(a);
+                self.tested -= 1;
+                let code = result?;
                 if self.flow == Flow::None && (code == 0) == *and {
                     self.eval(b)
                 } else {
@@ -97,7 +120,14 @@ impl Shell {
                 }
             }
             Node::Pipe(nodes, neg) => {
-                let c = self.pipeline(nodes)?;
+                if *neg {
+                    self.tested += 1;
+                }
+                let result = self.pipeline(nodes);
+                if *neg {
+                    self.tested -= 1;
+                }
+                let c = result?;
                 Ok(if *neg { i32::from(c == 0) } else { c })
             }
             Node::Simple(words) => self.simple(words),
@@ -128,12 +158,10 @@ impl Shell {
                     }
                     Value::Map(m)
                 } else {
-                    if append {
-                        if let Some(Value::Array(a)) = self.env.get(name) {
-                            let mut all = a.clone();
-                            all.extend(values);
-                            values = all;
-                        }
+                    if append && let Some(Value::Array(a)) = self.env.get(name) {
+                        let mut all = a.clone();
+                        all.extend(values);
+                        values = all;
                     }
                     Value::Array(values)
                 };
@@ -149,7 +177,10 @@ impl Shell {
             Node::Group(node, false) => self.eval(node),
             Node::Group(node, true) => self.subshell(node),
             Node::If(cond, yes, no) => {
-                if self.eval(cond)? == 0 {
+                self.tested += 1;
+                let result = self.eval(cond);
+                self.tested -= 1;
+                if result? == 0 {
                     self.eval(yes)
                 } else if let Some(no) = no {
                     self.eval(no)
@@ -160,7 +191,10 @@ impl Shell {
             Node::While(cond, body, until) => {
                 let mut c = 0;
                 loop {
-                    let test = self.eval(cond)?;
+                    self.tested += 1;
+                    let result = self.eval(cond);
+                    self.tested -= 1;
+                    let test = result?;
                     if (test == 0) == *until || self.flow != Flow::None {
                         break;
                     }
@@ -201,6 +235,18 @@ impl Shell {
                     }
                 }
                 Ok(c)
+            }
+            Node::Case(word, arms) => {
+                let value = self.one(word)?;
+                for (patterns, body) in arms {
+                    for p in patterns {
+                        let pattern = self.expand(p, Mode::Pattern)?.join(" ");
+                        if system::pattern(&pattern, &value) {
+                            return self.eval(body);
+                        }
+                    }
+                }
+                Ok(0)
             }
             Node::Function(name, body) => {
                 self.functions.insert(name.clone(), *body.clone());
@@ -301,7 +347,10 @@ impl Shell {
         }
         let mut code = 0;
         for pid in children {
-            code = system::wait(pid);
+            let status = system::wait(pid);
+            if !self.pipefail || status != 0 {
+                code = status;
+            }
         }
         setup?;
         Ok(code)
@@ -353,7 +402,21 @@ impl Shell {
             if !(0..=1023).contains(&redir.fd) {
                 return Err("file descriptor outside supported range".into());
             }
-            let value = self.one(&redir.word)?;
+            let value = if matches!(redir.op.as_str(), "<<" | "<<-") {
+                let raw = redir
+                    .word
+                    .strip_prefix('\0')
+                    .ok_or("missing here-document body")?;
+                if let Some(body) = raw.strip_prefix('q') {
+                    body.to_string()
+                } else {
+                    let body = raw.strip_prefix('e').ok_or("invalid here-document")?;
+                    let escaped = body.replace('"', "\\\"");
+                    self.one(&format!("\"{escaped}\""))?
+                }
+            } else {
+                self.one(&redir.word)?
+            };
             let old = match system::duplicate(redir.fd) {
                 Ok(fd) => Some(fd),
                 Err(e) if e.raw_os_error() == Some(libc::EBADF) => None,
@@ -369,6 +432,13 @@ impl Shell {
                         .map_err(|_| "invalid file descriptor")?;
                     system::dup2(fd, redir.fd).map_err(io_error)?;
                 }
+                continue;
+            }
+            if matches!(redir.op.as_str(), "<<" | "<<-") {
+                let mut file = system::anonymous_file().map_err(io_error)?;
+                file.write_all(value.as_bytes()).map_err(io_error)?;
+                file.seek(SeekFrom::Start(0)).map_err(io_error)?;
+                system::dup2(file.as_raw_fd(), redir.fd).map_err(io_error)?;
                 continue;
             }
             let mut opts = OpenOptions::new();
@@ -441,10 +511,10 @@ impl Shell {
         };
         for (key, value) in &assignments {
             self.assign(key, value.clone())?;
-            if !args.is_empty() {
-                if let Some(v) = self.env.vars.get_mut(key) {
-                    v.exported = true;
-                }
+            if !args.is_empty()
+                && let Some(v) = self.env.vars.get_mut(key)
+            {
+                v.exported = true;
             }
         }
         if args.is_empty() {
@@ -581,11 +651,7 @@ impl Shell {
                     "<" => Ok(first < rhs),
                     ">" => Ok(first > rhs),
                     "=~" => {
-                        let regex = if words[2].starts_with(['\'', '"']) {
-                            escape_regex(&rhs)
-                        } else {
-                            rhs
-                        };
+                        let regex = rhs;
                         if let Some(matches) = system::regex(&regex, &first)? {
                             let whole = matches.first().copied().flatten().unwrap_or((0, 0));
                             self.env.set(
@@ -636,16 +702,6 @@ impl Shell {
             }
         }
     }
-}
-fn escape_regex(s: &str) -> String {
-    let mut out = String::new();
-    for c in s.chars() {
-        if ".^$*+?()[]{}|\\".contains(c) {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
 }
 pub fn io_error(e: std::io::Error) -> String {
     format!("I/O error ({:?})", e.kind())
