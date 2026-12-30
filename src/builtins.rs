@@ -1,0 +1,307 @@
+use crate::{
+    environment::Value,
+    shell::{Flow, Shell, io_error},
+    syntax::{self, Result},
+    system,
+};
+use std::{collections::BTreeMap, io::BufRead};
+impl Shell {
+    pub fn builtin(&mut self, args: &[String]) -> Option<Result<i32>> {
+        let result = match args[0].as_str() {
+            ":" | "true" => Ok(0),
+            "false" => Ok(1),
+            "exit" | "return" => {
+                let code = match args.get(1) {
+                    Some(s) => match s.parse::<i32>() {
+                        Ok(n) => n & 255,
+                        Err(_) => return Some(Err("numeric exit status required".into())),
+                    },
+                    None => self.status,
+                };
+                self.flow = if args[0] == "exit" {
+                    Flow::Exit(code)
+                } else {
+                    Flow::Return(code)
+                };
+                Ok(code)
+            }
+            "break" => {
+                self.flow = Flow::Break;
+                Ok(0)
+            }
+            "continue" => {
+                self.flow = Flow::Continue;
+                Ok(0)
+            }
+            "cd" => self.cd(args),
+            "pwd" => match std::env::current_dir() {
+                Ok(p) => {
+                    println!("{}", p.display());
+                    Ok(0)
+                }
+                Err(e) => Err(io_error(e)),
+            },
+            "export" | "readonly" => self.attributes(args),
+            "unset" => {
+                let mut result = Ok(0);
+                for name in &args[1..] {
+                    if name == "-v" {
+                        continue;
+                    }
+                    if let Err(e) = self.env.unset(name, &self.source) {
+                        result = Err(e);
+                        break;
+                    }
+                }
+                result
+            }
+            "typeset" => self.typeset(args),
+            "set" => self.set(args),
+            "shift" => match args.get(1).map(|s| s.parse::<usize>()).unwrap_or(Ok(1)) {
+                Ok(n) if n <= self.args.len() => {
+                    self.args.drain(..n);
+                    Ok(0)
+                }
+                _ => Err("invalid shift count".into()),
+            },
+            "." => self.source_file(args),
+            "eval" => self.run(&args[1..].join(" ")),
+            "bosh-env" => self.inspect_env(args),
+            "read" => self.read(args),
+            "wait" => {
+                let jobs = if args.len() == 1 {
+                    std::mem::take(&mut self.jobs)
+                } else {
+                    args[1..].iter().filter_map(|s| s.parse().ok()).collect()
+                };
+                let mut code = 0;
+                for pid in jobs {
+                    if pid <= 0 {
+                        return Some(Err("invalid job pid".into()));
+                    }
+                    code = system::wait(pid);
+                    self.jobs.retain(|p| *p != pid);
+                }
+                Ok(code)
+            }
+            "jobs" => {
+                for (i, pid) in self.jobs.iter().enumerate() {
+                    println!("[{}] {}", i + 1, pid);
+                }
+                Ok(0)
+            }
+            _ => return None,
+        };
+        Some(result)
+    }
+    fn cd(&mut self, args: &[String]) -> Result<i32> {
+        let arg = args
+            .iter()
+            .skip(1)
+            .find(|s| !matches!(s.as_str(), "--" | "-L" | "-P"));
+        let target = match arg.map(String::as_str) {
+            None => self.env.text("HOME"),
+            Some("-") => self.env.text("OLDPWD"),
+            Some(s) => s.into(),
+        };
+        let old = std::env::current_dir().map_err(io_error)?;
+        if let Err(e) = std::env::set_current_dir(&target) {
+            eprintln!("bosh: cd: {:?}", e.kind());
+            return Ok(1);
+        }
+        self.env
+            .set("OLDPWD", Value::Scalar(old.to_string_lossy().into()), "cd")?;
+        let new = std::env::current_dir()
+            .map_err(io_error)?
+            .to_string_lossy()
+            .into_owned();
+        self.env.set("PWD", Value::Scalar(new.clone()), "cd")?;
+        for name in ["OLDPWD", "PWD"] {
+            if let Some(v) = self.env.vars.get_mut(name) {
+                v.exported = true;
+            }
+        }
+        if arg.is_some_and(|s| s == "-") {
+            println!("{new}");
+        }
+        Ok(0)
+    }
+    fn attributes(&mut self, args: &[String]) -> Result<i32> {
+        let export = args[0] == "export";
+        if args.len() == 1 || args.get(1).is_some_and(|s| s == "-p") {
+            for (k, v) in &self.env.vars {
+                if (export && v.exported) || (!export && v.readonly) {
+                    println!("{} {}={}", args[0], k, quote(&v.value.scalar()));
+                }
+            }
+            return Ok(0);
+        }
+        for arg in &args[1..] {
+            let key = if let Some((key, value)) = arg.split_once('=') {
+                self.assign(key, value.into())?;
+                key
+            } else {
+                arg
+            };
+            if !syntax::valid_name(key) {
+                return Err("invalid variable name".into());
+            }
+            if self.env.get(key).is_none() {
+                self.env
+                    .set(key, Value::Scalar(String::new()), &self.source)?;
+            }
+            let v = self.env.vars.get_mut(key).unwrap();
+            if export {
+                if !matches!(v.value, Value::Scalar(_)) {
+                    return Err("arrays cannot be exported".into());
+                }
+                v.exported = true;
+            } else {
+                v.readonly = true;
+            }
+        }
+        Ok(0)
+    }
+    fn typeset(&mut self, args: &[String]) -> Result<i32> {
+        let kind = args.get(1).map(String::as_str).unwrap_or("");
+        if !matches!(kind, "-a" | "-A") {
+            return Err("supported typeset options: -a, -A".into());
+        }
+        for name in &args[2..] {
+            if !syntax::valid_name(name) {
+                return Err("invalid variable name".into());
+            }
+            self.env.set(
+                name,
+                if kind == "-a" {
+                    Value::Array(Vec::new())
+                } else {
+                    Value::Map(BTreeMap::new())
+                },
+                &self.source,
+            )?;
+        }
+        Ok(0)
+    }
+    fn set(&mut self, args: &[String]) -> Result<i32> {
+        if args.len() == 1 {
+            for (k, v) in &self.env.vars {
+                println!("{}={}", k, quote(&v.value.scalar()));
+            }
+            return Ok(0);
+        }
+        let mut i = 1;
+        while i < args.len() {
+            if args[i] == "--" {
+                self.args = args[i + 1..].to_vec();
+                return Ok(0);
+            }
+            let on = args[i].starts_with('-');
+            if !on && !args[i].starts_with('+') {
+                self.args = args[i..].to_vec();
+                return Ok(0);
+            }
+            for c in args[i][1..].chars() {
+                match c {
+                    'u' => self.nounset = on,
+                    'f' => self.noglob = on,
+                    _ => return Err("unsupported set option".into()),
+                }
+            }
+            i += 1;
+        }
+        Ok(0)
+    }
+    fn source_file(&mut self, args: &[String]) -> Result<i32> {
+        let path = args.get(1).ok_or("file required")?;
+        let path = if path.contains('/') {
+            std::path::PathBuf::from(path)
+        } else {
+            self.env
+                .text("PATH")
+                .split(':')
+                .map(|p| std::path::Path::new(if p.is_empty() { "." } else { p }).join(path))
+                .find(|p| p.is_file())
+                .ok_or("source file not found")?
+        };
+        let text = std::fs::read_to_string(&path).map_err(io_error)?;
+        let old = std::mem::replace(&mut self.source, path.to_string_lossy().into_owned());
+        let result = self.run(&text);
+        self.source = old;
+        result
+    }
+    fn inspect_env(&mut self, args: &[String]) -> Result<i32> {
+        match args.get(1).map(String::as_str) {
+            Some("explain") => {
+                let key = args.get(2).ok_or("variable name required")?;
+                if let Some(v) = self.env.vars.get(key) {
+                    println!(
+                        "name: {}\nvalue: [redacted]\nexported: {}\nreadonly: {}\nsource: {}",
+                        safe(key),
+                        v.exported,
+                        v.readonly,
+                        safe(&v.source)
+                    );
+                    Ok(0)
+                } else {
+                    println!("unset");
+                    Ok(1)
+                }
+            }
+            Some("history") => {
+                let key = args.get(2).ok_or("variable name required")?;
+                for (k, s) in &self.env.history {
+                    if k == key {
+                        println!("{}: {}", safe(k), safe(s));
+                    }
+                }
+                Ok(0)
+            }
+            Some("list") => {
+                for (k, v) in &self.env.vars {
+                    println!("{}\t{}\t{}", safe(k), v.exported, safe(&v.source));
+                }
+                Ok(0)
+            }
+            _ => Err("usage: bosh-env list | explain NAME | history NAME".into()),
+        }
+    }
+    fn read(&mut self, args: &[String]) -> Result<i32> {
+        let mut line = String::new();
+        let count = std::io::stdin()
+            .lock()
+            .read_line(&mut line)
+            .map_err(io_error)?;
+        if count == 0 {
+            return Ok(1);
+        }
+        line = line.trim_end_matches('\n').into();
+        let names = args
+            .iter()
+            .skip(1)
+            .filter(|s| s.as_str() != "-r")
+            .collect::<Vec<_>>();
+        if names.is_empty() {
+            return Err("read requires variable names".into());
+        }
+        let mut words = line.splitn(names.len(), char::is_whitespace);
+        for name in names {
+            self.assign(name, words.next().unwrap_or("").into())?;
+        }
+        Ok(0)
+    }
+}
+fn quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+fn safe(s: &str) -> String {
+    s.chars()
+        .flat_map(|c| {
+            if c.is_control() {
+                c.escape_default().collect::<Vec<_>>()
+            } else {
+                vec![c]
+            }
+        })
+        .collect()
+}

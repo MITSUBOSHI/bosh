@@ -1,0 +1,180 @@
+use std::{ffi::CString, io, os::fd::RawFd, os::unix::process::CommandExt, process::Command};
+
+pub fn fork() -> io::Result<i32> {
+    // The interpreter is single-threaded; no worker threads exist at fork points.
+    let pid = unsafe { libc::fork() };
+    if pid < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(pid)
+    }
+}
+pub fn exit(code: i32) -> ! {
+    unsafe { libc::_exit(code & 255) }
+}
+pub fn pipe() -> io::Result<(RawFd, RawFd)> {
+    let mut fds = [0; 2];
+    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok((fds[0], fds[1]))
+    }
+}
+pub fn close(fd: RawFd) {
+    unsafe {
+        libc::close(fd);
+    }
+}
+pub fn dup2(from: RawFd, to: RawFd) -> io::Result<()> {
+    if unsafe { libc::dup2(from, to) } < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+pub fn duplicate(fd: RawFd) -> io::Result<RawFd> {
+    let n = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 10) };
+    if n < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(n)
+    }
+}
+pub fn wait(pid: i32) -> i32 {
+    let mut status = 0;
+    loop {
+        let result = unsafe { libc::waitpid(pid, &mut status, 0) };
+        if result >= 0 {
+            break;
+        }
+        if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return 1;
+        }
+    }
+    if libc::WIFEXITED(status) {
+        libc::WEXITSTATUS(status)
+    } else if libc::WIFSIGNALED(status) {
+        128 + libc::WTERMSIG(status)
+    } else {
+        1
+    }
+}
+pub fn child_signals() {
+    for sig in [
+        libc::SIGINT,
+        libc::SIGQUIT,
+        libc::SIGTSTP,
+        libc::SIGTTIN,
+        libc::SIGTTOU,
+        libc::SIGPIPE,
+    ] {
+        unsafe {
+            libc::signal(sig, libc::SIG_DFL);
+        }
+    }
+}
+pub fn interactive_signals() {
+    for sig in [
+        libc::SIGINT,
+        libc::SIGQUIT,
+        libc::SIGTSTP,
+        libc::SIGTTIN,
+        libc::SIGTTOU,
+    ] {
+        unsafe {
+            libc::signal(sig, libc::SIG_IGN);
+        }
+    }
+}
+pub fn prepare_command(cmd: &mut Command) {
+    unsafe {
+        cmd.pre_exec(|| {
+            child_signals();
+            Ok(())
+        });
+    }
+}
+pub fn privilege_mismatch() -> bool {
+    unsafe { libc::getuid() != libc::geteuid() || libc::getgid() != libc::getegid() }
+}
+pub fn pattern(pattern: &str, value: &str) -> bool {
+    let (Ok(p), Ok(v)) = (CString::new(pattern), CString::new(value)) else {
+        return false;
+    };
+    unsafe { libc::fnmatch(p.as_ptr(), v.as_ptr(), 0) == 0 }
+}
+pub fn regex(pattern: &str, value: &str) -> Result<Option<Vec<Option<(usize, usize)>>>, String> {
+    let p = CString::new(pattern).map_err(|_| "NUL in regex")?;
+    let v = CString::new(value).map_err(|_| "NUL in regex input")?;
+    let mut compiled = std::mem::MaybeUninit::<libc::regex_t>::uninit();
+    if unsafe { libc::regcomp(compiled.as_mut_ptr(), p.as_ptr(), libc::REG_EXTENDED) } != 0 {
+        return Err("invalid regular expression".into());
+    }
+    let mut compiled = unsafe { compiled.assume_init() };
+    let mut matches = vec![
+        libc::regmatch_t {
+            rm_so: -1,
+            rm_eo: -1
+        };
+        32
+    ];
+    let status = unsafe {
+        libc::regexec(
+            &compiled,
+            v.as_ptr(),
+            matches.len(),
+            matches.as_mut_ptr(),
+            0,
+        )
+    };
+    unsafe {
+        libc::regfree(&mut compiled);
+    }
+    if status == libc::REG_NOMATCH {
+        return Ok(None);
+    }
+    if status != 0 {
+        return Err("regular expression evaluation failed".into());
+    }
+    while matches.last().is_some_and(|m| m.rm_so < 0) {
+        matches.pop();
+    }
+    Ok(Some(
+        matches
+            .into_iter()
+            .map(|m| {
+                if m.rm_so < 0 {
+                    None
+                } else {
+                    Some((m.rm_so as usize, m.rm_eo as usize))
+                }
+            })
+            .collect(),
+    ))
+}
+pub fn glob(pattern: &str) -> Vec<String> {
+    let Ok(p) = CString::new(pattern) else {
+        return vec![pattern.into()];
+    };
+    let mut result = std::mem::MaybeUninit::<libc::glob_t>::zeroed();
+    let status = unsafe { libc::glob(p.as_ptr(), 0, None, result.as_mut_ptr()) };
+    let mut result = unsafe { result.assume_init() };
+    let mut paths = Vec::new();
+    if status == 0 {
+        for i in 0..result.gl_pathc {
+            let path = unsafe { std::ffi::CStr::from_ptr(*result.gl_pathv.add(i)) };
+            paths.push(path.to_string_lossy().into_owned());
+        }
+    }
+    unsafe {
+        libc::globfree(&mut result);
+    }
+    if paths.is_empty() {
+        vec![pattern.into()]
+    } else {
+        paths
+    }
+}
+pub fn readable(path: &str, mode: i32) -> bool {
+    CString::new(path).is_ok_and(|p| unsafe { libc::access(p.as_ptr(), mode) == 0 })
+}
