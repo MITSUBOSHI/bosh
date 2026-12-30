@@ -26,6 +26,7 @@ pub enum Flow {
 #[derive(Clone)]
 pub struct Shell {
     pub env: Environment,
+    pub env_files: Vec<crate::direnv::EnvFile>,
     pub status: i32,
     pub args: Vec<String>,
     pub name: String,
@@ -39,7 +40,7 @@ pub struct Shell {
     pub tested: usize,
     pub noglob: bool,
     pub last_background: Option<i32>,
-    pub jobs: Vec<i32>,
+    pub jobs: Vec<crate::jobs::Job>,
     pub depth: usize,
     pub interactive: bool,
 }
@@ -47,6 +48,7 @@ impl Shell {
     pub fn new() -> Self {
         Self {
             env: Environment::inherited(),
+            env_files: Vec::new(),
             status: 0,
             args: vec![],
             name: "bosh".into(),
@@ -257,12 +259,19 @@ impl Shell {
                 flush();
                 let pid = system::fork().map_err(io_error)?;
                 if pid == 0 {
+                    system::process_group(0, 0);
+                    self.interactive = false;
                     system::child_signals();
                     let c = self.eval(node).unwrap_or(2);
                     flush();
                     system::exit(c);
                 }
-                self.jobs.push(pid);
+                system::process_group(pid, pid);
+                self.jobs.push(crate::jobs::Job {
+                    group: pid,
+                    pids: vec![pid],
+                    stopped: false,
+                });
                 self.last_background = Some(pid);
                 Ok(0)
             }
@@ -288,6 +297,8 @@ impl Shell {
     fn pipeline(&mut self, nodes: &[Node]) -> Result<i32> {
         let mut previous = None;
         let mut children = Vec::new();
+        let mut group = 0;
+        let interactive = self.interactive;
         let setup = (|| -> Result<()> {
             for (i, node) in nodes.iter().enumerate() {
                 let next = if i + 1 < nodes.len() {
@@ -307,6 +318,10 @@ impl Shell {
                     }
                 };
                 if pid == 0 {
+                    if interactive {
+                        system::process_group(0, group);
+                        self.interactive = false;
+                    }
                     system::child_signals();
                     if let Some(fd) = previous {
                         if system::dup2(fd, 0).is_err() {
@@ -331,6 +346,13 @@ impl Shell {
                     flush();
                     system::exit(code);
                 }
+                if interactive {
+                    if group == 0 {
+                        group = pid;
+                    }
+                    system::process_group(pid, group);
+                    system::foreground(group);
+                }
                 children.push(pid);
                 if let Some(fd) = previous.take() {
                     system::close(fd);
@@ -344,6 +366,15 @@ impl Shell {
         })();
         if let Some(fd) = previous {
             system::close(fd);
+        }
+        if interactive {
+            let code = self.wait_foreground(crate::jobs::Job {
+                group,
+                pids: children,
+                stopped: false,
+            });
+            setup?;
+            return Ok(code);
         }
         let mut code = 0;
         for pid in children {
@@ -596,10 +627,27 @@ impl Shell {
             .env_clear()
             .envs(self.env.exports());
         system::prepare_command(&mut command);
-        match command.status() {
-            Ok(status) => Ok(status
-                .code()
-                .unwrap_or_else(|| 128 + status.signal().unwrap_or(0))),
+        if self.interactive {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
+        match command.spawn() {
+            Ok(mut child) => {
+                if self.interactive {
+                    let pid = child.id() as i32;
+                    system::process_group(pid, pid);
+                    Ok(self.wait_foreground(crate::jobs::Job {
+                        group: pid,
+                        pids: vec![pid],
+                        stopped: false,
+                    }))
+                } else {
+                    let status = child.wait().map_err(io_error)?;
+                    Ok(status
+                        .code()
+                        .unwrap_or_else(|| 128 + status.signal().unwrap_or(0)))
+                }
+            }
             Err(e) => {
                 eprintln!("bosh: cannot execute command ({:?})", e.kind());
                 Ok(if e.kind() == std::io::ErrorKind::NotFound {
@@ -610,6 +658,7 @@ impl Shell {
             }
         }
     }
+
     fn condition(&mut self, cond: &Condition) -> Result<bool> {
         match cond {
             Condition::Not(c) => Ok(!self.condition(c)?),

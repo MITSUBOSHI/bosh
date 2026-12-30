@@ -190,3 +190,68 @@ pub fn anonymous_file() -> io::Result<std::fs::File> {
         Ok(unsafe { std::fs::File::from_raw_fd(fd) })
     }
 }
+
+pub fn terminate_group(pid: i32) {
+    if pid > 0 {
+        unsafe {
+            libc::kill(-pid, libc::SIGKILL);
+        }
+    }
+}
+
+pub fn process_group(pid: i32, group: i32) {
+    unsafe {
+        libc::setpgid(pid, group);
+    }
+}
+pub fn foreground(group: i32) {
+    use std::os::fd::AsRawFd;
+    if let Ok(tty) = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/tty")
+    {
+        unsafe {
+            libc::tcsetpgrp(tty.as_raw_fd(), group);
+        }
+    }
+}
+pub fn current_group() -> i32 {
+    unsafe { libc::getpgrp() }
+}
+pub fn resume_group(group: i32) {
+    if group > 0 {
+        unsafe {
+            libc::kill(-group, libc::SIGCONT);
+        }
+    }
+}
+pub fn wait_state(pid: i32, nonblocking: bool) -> Option<(i32, bool)> {
+    let mut status = 0;
+    loop {
+        let result = unsafe {
+            libc::waitpid(
+                pid,
+                &mut status,
+                libc::WUNTRACED | if nonblocking { libc::WNOHANG } else { 0 },
+            )
+        };
+        if result == 0 {
+            return None;
+        }
+        if result < 0 {
+            if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Some((127, false));
+        }
+        break;
+    }
+    Some(if libc::WIFSTOPPED(status) {
+        (128 + libc::WSTOPSIG(status), true)
+    } else if libc::WIFEXITED(status) {
+        (libc::WEXITSTATUS(status), false)
+    } else {
+        (128 + libc::WTERMSIG(status), false)
+    })
+}

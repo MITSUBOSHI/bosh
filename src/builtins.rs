@@ -69,27 +69,31 @@ impl Shell {
             "bosh-env" => self.inspect_env(args),
             "read" => self.read(args),
             "wait" => {
-                let jobs = if args.len() == 1 {
+                let pids = if args.len() == 1 {
                     std::mem::take(&mut self.jobs)
+                        .into_iter()
+                        .flat_map(|j| j.pids)
+                        .collect::<Vec<_>>()
                 } else {
-                    args[1..].iter().filter_map(|s| s.parse().ok()).collect()
+                    args[1..]
+                        .iter()
+                        .filter_map(|s| s.parse::<i32>().ok())
+                        .collect()
                 };
                 let mut code = 0;
-                for pid in jobs {
+                for pid in pids {
                     if pid <= 0 {
                         return Some(Err("invalid job pid".into()));
                     }
                     code = system::wait(pid);
-                    self.jobs.retain(|p| *p != pid);
+                    for j in &mut self.jobs {
+                        j.pids.retain(|p| *p != pid);
+                    }
                 }
+                self.jobs.retain(|j| !j.pids.is_empty());
                 Ok(code)
             }
-            "jobs" => {
-                for (i, pid) in self.jobs.iter().enumerate() {
-                    println!("[{}] {}", i + 1, pid);
-                }
-                Ok(0)
-            }
+            "jobs" | "fg" | "bg" => self.job_control(args),
             _ => return None,
         };
         Some(result)
@@ -245,6 +249,9 @@ impl Shell {
     }
     fn inspect_env(&mut self, args: &[String]) -> Result<i32> {
         match args.get(1).map(String::as_str) {
+            Some("sync-direnv") => self.sync_direnv(),
+            Some("files") => Ok(self.list_env_files()),
+            Some("show-file") => self.show_env_file(args),
             Some("explain") => {
                 let key = args.get(2).ok_or("variable name required")?;
                 if let Some(v) = self.env.vars.get(key) {
@@ -307,7 +314,7 @@ impl Shell {
 fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
-fn safe(s: &str) -> String {
+pub fn safe(s: &str) -> String {
     s.chars()
         .flat_map(|c| {
             if c.is_control() {

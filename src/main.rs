@@ -1,6 +1,8 @@
 mod builtins;
+mod direnv;
 mod environment;
 mod expand;
+mod jobs;
 mod shell;
 mod syntax;
 mod system;
@@ -90,6 +92,7 @@ fn entry() -> i32 {
         system::interactive_signals();
         let mut buffer = String::new();
         loop {
+            shell.reap_jobs();
             eprint!("{}", if buffer.is_empty() { "bosh$ " } else { "> " });
             let _ = io::stderr().flush();
             let mut line = String::new();
