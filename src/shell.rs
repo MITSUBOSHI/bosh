@@ -296,8 +296,13 @@ impl Shell {
     }
     fn subshell(&mut self, node: &Node) -> Result<i32> {
         flush();
+        let interactive = self.interactive;
         let pid = system::fork().map_err(io_error)?;
         if pid == 0 {
+            if interactive {
+                system::process_group(0, 0);
+            }
+            self.interactive = false;
             system::child_signals();
             let code = match self.eval(node) {
                 Ok(c) => c,
@@ -309,7 +314,16 @@ impl Shell {
             flush();
             system::exit(code);
         }
-        Ok(system::wait(pid))
+        if interactive {
+            system::process_group(pid, pid);
+            Ok(self.wait_foreground(crate::jobs::Job {
+                group: pid,
+                pids: vec![pid],
+                stopped: false,
+            }))
+        } else {
+            Ok(system::wait(pid))
+        }
     }
     fn pipeline(&mut self, nodes: &[Node]) -> Result<i32> {
         let mut previous = None;
@@ -416,6 +430,7 @@ impl Shell {
             }
         };
         if pid == 0 {
+            self.interactive = false;
             system::child_signals();
             system::close(r);
             if system::dup2(w, 1).is_err() {
@@ -656,7 +671,7 @@ impl Shell {
         };
         self.env.set(name, Value::Scalar(value), &self.source)
     }
-    fn external(&mut self, args: &[String]) -> Result<i32> {
+    pub fn external(&mut self, args: &[String]) -> Result<i32> {
         let mut command = Command::new(&args[0]);
         command
             .args(&args[1..])

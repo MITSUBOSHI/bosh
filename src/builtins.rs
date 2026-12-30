@@ -89,7 +89,13 @@ impl Shell {
             },
             "." => self.source_file(args),
             "eval" => self.run(&args[1..].join(" ")),
-            "bosh-env" => self.inspect_env(args),
+            "bosh-env" => match self.inspect_env(args) {
+                Ok(code) => Ok(code),
+                Err(e) => {
+                    diagnostic!("bosh: {e}");
+                    Ok(1)
+                }
+            },
             "read" => self.read(args),
             "wait" => {
                 let pids = if args.len() == 1 {
@@ -275,6 +281,7 @@ impl Shell {
             Some("sync-direnv") => self.sync_direnv(),
             Some("files") => Ok(self.list_env_files()),
             Some("show-file") => self.show_env_file(args),
+            Some("edit-file") => self.edit_env_file(args),
             Some("explain") => {
                 let key = args.get(2).ok_or("variable name required")?;
                 if let Some(v) = self.env.vars.get(key) {
@@ -306,7 +313,7 @@ impl Shell {
                 }
                 Ok(0)
             }
-            _ => Err("usage: bosh-env list | explain NAME | history NAME".into()),
+            _ => Err("usage: bosh-env list | explain NAME | history NAME | sync-direnv | files | show-file ID | edit-file ID".into()),
         }
     }
     fn read(&mut self, args: &[String]) -> Result<i32> {

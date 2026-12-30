@@ -127,6 +127,24 @@ impl Shell {
         }
         0
     }
+    pub fn edit_env_file(&mut self, args: &[String]) -> Result<i32> {
+        let index = args
+            .get(2)
+            .and_then(|v| v.parse::<usize>().ok())
+            .and_then(|i| i.checked_sub(1))
+            .ok_or("file ID required")?;
+        let file = self.env_files.get(index).ok_or("unknown file ID")?;
+        let path = fs::canonicalize(&file.path).map_err(io_error)?;
+        if !fs::metadata(&path).map_err(io_error)?.is_file() {
+            return Err("expected regular file".into());
+        }
+        let editor = ["VISUAL", "EDITOR"]
+            .iter()
+            .map(|k| self.env.text(k))
+            .find(|s| !s.is_empty())
+            .unwrap_or_else(|| "vi".into());
+        self.external(&[editor, path.to_string_lossy().into_owned()])
+    }
     pub fn show_env_file(&self, args: &[String]) -> Result<i32> {
         let index = args
             .get(2)

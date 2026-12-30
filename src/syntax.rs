@@ -597,3 +597,23 @@ pub fn valid_name(s: &str) -> bool {
         .is_some_and(|x| x == '_' || x.is_ascii_alphabetic())
         && c.all(|x| x == '_' || x.is_ascii_alphanumeric())
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn malformed_inputs_do_not_panic() {
+        let alphabet = b"abc $'\"\\;|&(){}[]<>\n#=";
+        let mut state = 42u64;
+        for length in 0..160 {
+            for _ in 0..40 {
+                let input = (0..length)
+                    .map(|_| {
+                        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        alphabet[(state as usize) % alphabet.len()] as char
+                    })
+                    .collect::<String>();
+                let _ = super::parse(&input);
+            }
+        }
+    }
+}
