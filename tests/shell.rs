@@ -272,3 +272,32 @@ fn zsh_unbraced_index_and_regex_capture() {
         "two\nab\n",
     );
 }
+
+#[test]
+fn attributes_preserve_unset_distinct_from_empty() {
+    stdout(
+        "export X; readonly Y; printf '%s:%s:%s:%s\\n' \"${X-missing}\" \"${Y-missing}\" \"${X+set}\" \"${Y+set}\"; X=; printf '%s:%s\\n' \"${X-missing}\" \"${X:-empty}\"; sh -c 'printf \"%s:%s\\n\" \"${X+set}\" \"${Y+set}\"'",
+        "missing:missing::\n:empty\nset:\n",
+    );
+}
+
+#[test]
+fn unset_attributes_print_without_assignment() {
+    stdout(
+        "export BOSH_UNSET; readonly BOSH_RO; readonly BOSH_RO; export -p | grep BOSH_UNSET; readonly -p | grep BOSH_RO; set | grep BOSH_UNSET || :",
+        "export BOSH_UNSET\nreadonly BOSH_RO\n",
+    );
+}
+
+#[test]
+fn exported_unset_is_absent_from_child_environment() {
+    stdout(
+        "export X; sh -c 'printf \"%s\\n\" \"${X-missing}\"'",
+        "missing\n",
+    );
+    let out = run("readonly X; X=value; echo unreachable");
+    assert!(!out.status.success());
+    assert!(out.stdout.is_empty());
+    let out = run("export X; set -u; printf '%s' \"$X\"");
+    assert!(!out.status.success());
+}

@@ -164,7 +164,11 @@ impl Shell {
         if args.len() == 1 || args.get(1).is_some_and(|s| s == "-p") {
             for (k, v) in &self.env.vars {
                 if (export && v.exported) || (!export && v.readonly) {
-                    outputln!("{} {}={}", args[0], k, quote(&v.value.scalar()));
+                    if matches!(v.value, Value::Unset) {
+                        outputln!("{} {}", args[0], k);
+                    } else {
+                        outputln!("{} {}={}", args[0], k, quote(&v.value.scalar()));
+                    }
                 }
             }
             return Ok(0);
@@ -179,13 +183,12 @@ impl Shell {
             if !syntax::valid_name(key) {
                 return Err("invalid variable name".into());
             }
-            if self.env.get(key).is_none() {
-                self.env
-                    .set(key, Value::Scalar(String::new()), &self.source)?;
+            if !self.env.vars.contains_key(key) {
+                self.env.set(key, Value::Unset, &self.source)?;
             }
             let v = self.env.vars.get_mut(key).unwrap();
             if export {
-                if !matches!(v.value, Value::Scalar(_)) {
+                if !matches!(v.value, Value::Scalar(_) | Value::Unset) {
                     return Err("arrays cannot be exported".into());
                 }
                 v.exported = true;
@@ -219,7 +222,9 @@ impl Shell {
     fn set(&mut self, args: &[String]) -> Result<i32> {
         if args.len() == 1 {
             for (k, v) in &self.env.vars {
-                outputln!("{}={}", k, quote(&v.value.scalar()));
+                if !matches!(v.value, Value::Unset) {
+                    outputln!("{}={}", k, quote(&v.value.scalar()));
+                }
             }
             return Ok(0);
         }

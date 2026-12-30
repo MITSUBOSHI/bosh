@@ -2,6 +2,7 @@ use crate::syntax::Result;
 use std::collections::{BTreeMap, VecDeque};
 #[derive(Clone, Debug)]
 pub enum Value {
+    Unset,
     Scalar(String),
     Array(Vec<String>),
     Map(BTreeMap<String, String>),
@@ -9,6 +10,7 @@ pub enum Value {
 impl Value {
     pub fn scalar(&self) -> String {
         match self {
+            Self::Unset => String::new(),
             Self::Scalar(s) => s.clone(),
             Self::Array(a) => a.join(" "),
             Self::Map(m) => m.values().cloned().collect::<Vec<_>>().join(" "),
@@ -47,7 +49,10 @@ impl Environment {
         }
     }
     pub fn get(&self, name: &str) -> Option<&Value> {
-        self.vars.get(name).map(|v| &v.value)
+        self.vars
+            .get(name)
+            .filter(|v| !matches!(v.value, Value::Unset))
+            .map(|v| &v.value)
     }
     pub fn text(&self, name: &str) -> String {
         self.get(name).map(Value::scalar).unwrap_or_default()
