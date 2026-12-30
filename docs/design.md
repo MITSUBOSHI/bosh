@@ -131,6 +131,12 @@ Add expected-output tests before each implementation change and demonstrate the 
 
 Basic checks are `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked`. Terminal/process changes also require a release build and `python3 scripts/test_pty.py`. Completion requires the POSIX clause matrix and zsh extension acceptance tests, not merely a green partial suite.
 
+## Plugin extension
+
+The [plugin contract](plugins.md) adds explicit local `bosh-plugin load/list` and function-based `bosh-hook add/remove/list`. `plugins` owns canonical-path loading state and ordered callback registrations. `main` dispatches precmd only before fresh prompts and preexec after successful parsing. Standard scripts do not auto-dispatch interactive hooks.
+
+Plugins use bosh syntax and share the current shell environment. The initial API does not promise compatibility with arbitrary zsh plugin code. Loading authorizes execution; failures cannot undo arbitrary shell or external effects. No implicit download, startup discovery, or unloading is provided. This requirement is tracked in T23.
+
 ## Transition to daily use
 
 A user must be able to enter a project, use Git, build through a pipeline, open an editor, interrupt work, and continue. Environment sources and direnv-related files must be inspectable, and leaving a directory must unload the environment correctly.

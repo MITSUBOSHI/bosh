@@ -38,3 +38,9 @@ Rust and direct dependency versions are pinned, and Cargo.lock is committed. Dep
 On 2026-12-30, 25 locked packages were queried against the public OSV API, with zero advisory matches. Results are stored in [dependency-audit.json](dependency-audit.json). This does not rule out new vulnerabilities or defects in bosh itself. RustSec verification through cargo-audit and ongoing audits remain release work.
 
 Future persistent bosh configuration requires ownership and permission checks, conflict detection, and atomic writes. POSIX ENV processing must first be implemented according to the standard.
+
+## Plugins
+
+`bosh-plugin load PATH` explicitly executes trusted local code in the current shell. The loader checks the v1 header, UTF-8, a 1 MiB bound, and regular-file status on the opened descriptor. Nonblocking open avoids waiting for a FIFO writer. Canonical paths prevent duplicate successful loads and detect active load cycles. These checks do not sandbox plugin code or roll back initialization side effects.
+
+Hooks accept registered function names rather than command strings. Interactive input is passed as a positional argument, not evaluated by the dispatcher. Hook failures preserve the prior status and do not stop later hooks. Explicit exec and external effects remain possible. There is no automatic download or startup discovery. See the [plugin contract](plugins.md).

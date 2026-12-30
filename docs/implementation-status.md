@@ -16,6 +16,7 @@ A development version builds with Rust 1.101.0. POSIX compatibility, zsh-style c
 | Conditions | Strings, glob patterns, basic file predicates, numeric comparisons, logical operations, short-circuiting, POSIX regex and MATCH/match |
 | Interactive use | Line editing, basic completion, in-memory history, bracketed paste, foreground jobs, interruption, suspension and resumption |
 | Environment explanation | Sources for inherited values, user assignments, explicitly loaded files, and direnv changes; values redacted in explanations |
+| Plugins | Explicit local v1 plugin loading, canonical-path deduplication, cycle detection, listing, and ordered precmd/preexec function hooks |
 | direnv | Explicit JSON synchronization, unloading, optional helper-based file paths, file display and editor launch |
 
 These entries describe tested inputs, not exhaustive coverage of each feature's specification.
@@ -52,3 +53,9 @@ Working increments and completion of all requirements are tracked separately.
 Later assignment right-hand sides can see earlier assignments. Ordinary command arguments expand before prefix assignments take effect. Temporary assignments for ordinary commands restore values, export/readonly attributes, and source metadata after success or failure. Regression cases include append syntax, array indices, repeated target names, and attribute-only variables. Scalar evaluation order was also compared with Bash POSIX mode. dash was unavailable and was not tested.
 
 Validation: 44 tests, fmt, Clippy, release build, and PTY tests passed. Complete verification of redirection ordering and special-built-in/function details remains outstanding.
+
+## Plugin increment
+
+The initial [plugin contract](plugins.md) is implemented with a runnable example. Tests cover loading, source metadata, duplicate/cyclic loads, return/failure/retry, invalid syntax and headers, UTF-8 and size limits, non-regular files, hook registration, state preservation, and non-interactive isolation. A dedicated PTY test verifies callback timing, original input arguments, status preservation, and continuation prompts. Automatic startup activation, dependency management, native extensions, and zsh-specific completion/widgets remain outside this API.
+
+Plugin increment validation: 54 Rust tests, fmt, Clippy, release build, existing PTY checks, and plugin PTY checks passed.

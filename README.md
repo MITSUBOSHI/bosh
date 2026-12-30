@@ -53,6 +53,22 @@ bosh_dotenv .env
 
 The helper does not automatically replace existing `dotenv` calls. Without it, environment differences and the main `.envrc` can be inspected, but nested load paths cannot be traced. A file-load record does not establish the assignment line for an individual variable.
 
+## Plugins
+
+Load trusted local bosh plugins explicitly:
+
+```sh
+bosh-plugin load /absolute/path/to/bosh/examples/plugins/project.plugin.bosh
+bosh-plugin list
+project_info
+bosh-hook list
+bosh-hook remove precmd project_prompt
+```
+
+Plugins define functions, change the environment, and register `precmd` or `preexec` hooks. Files start with `# bosh-plugin v1`. Repeated successful loads are ignored, and hooks run only during interactive input. There is no automatic download or startup loading. Plugins execute with your shell's permissions; initialization side effects are not rolled back on failure.
+
+See the [plugin contract](docs/plugins.md) for authoring and lifecycle rules. Existing zsh plugins may need porting: this interface does not provide ZLE, compdef, autoload, or general zsh compatibility.
+
 ## Validate
 
 Comparison tests require zsh, direnv, Python 3, and standard Unix utilities. Tests use temporary directories and controlled environments rather than personal configuration.
@@ -63,6 +79,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo build --release --locked
 python3 scripts/test_pty.py
+python3 scripts/test_plugins_pty.py
 ```
 
 Line editing, completion, and in-memory history use rustyline. Command history is not automatically written to disk. Input beginning with a space is also excluded from in-memory history.

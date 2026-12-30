@@ -22,6 +22,7 @@ pub enum Flow {
 }
 #[derive(Clone)]
 pub struct Shell {
+    pub plugins: crate::plugins::Plugins,
     pub env: Environment,
     pub env_files: Vec<crate::direnv::EnvFile>,
     pub status: i32,
@@ -47,6 +48,7 @@ pub struct Shell {
 impl Shell {
     pub fn new() -> Self {
         Self {
+            plugins: crate::plugins::Plugins::default(),
             env: Environment::inherited(),
             env_files: Vec::new(),
             status: 0,

@@ -9,6 +9,7 @@ mod direnv;
 mod environment;
 mod expand;
 mod jobs;
+mod plugins;
 mod shell;
 mod syntax;
 mod system;
@@ -131,6 +132,9 @@ fn entry() -> i32 {
         let mut buffer = String::new();
         loop {
             shell.reap_jobs();
+            if buffer.is_empty() {
+                shell.dispatch_hooks("precmd", None);
+            }
             if let Some(helper) = editor.helper_mut() {
                 helper.path = shell.env.text("PATH");
             }
@@ -167,6 +171,7 @@ fn entry() -> i32 {
                     shell.status = 2;
                 }
                 Ok(node) => {
+                    shell.dispatch_hooks("preexec", Some(&buffer));
                     if let Err(e) = shell.eval(&node) {
                         diagnostic!("bosh: {e}");
                         shell.status = 2;

@@ -96,6 +96,20 @@ impl Shell {
                     Ok(1)
                 }
             },
+            "bosh-plugin" | "bosh-hook" => {
+                let result = if args[0] == "bosh-plugin" {
+                    self.plugin_command(args)
+                } else {
+                    self.hook_command(args)
+                };
+                match result {
+                    Ok(code) => Ok(code),
+                    Err(e) => {
+                        diagnostic!("bosh: {e}");
+                        Ok(1)
+                    }
+                }
+            }
             "read" => self.read(args),
             "wait" => {
                 let pids = if args.len() == 1 {

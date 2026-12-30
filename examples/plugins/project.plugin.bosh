@@ -1,0 +1,4 @@
+# bosh-plugin v1
+project_info() { printf 'Project: %s\n' "$PWD"; }
+project_prompt() { export BOSH_PLUGIN_ACTIVE=yes; }
+bosh-hook add precmd project_prompt

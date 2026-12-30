@@ -53,8 +53,19 @@ impl Completer for InputHelper {
                 }
             }
             for name in [
-                "cd", "pwd", "exit", "export", "readonly", "unset", "bosh-env", "jobs", "fg", "bg",
+                "cd",
+                "pwd",
+                "exit",
+                "export",
+                "readonly",
+                "unset",
+                "bosh-env",
+                "jobs",
+                "fg",
+                "bg",
                 "typeset",
+                "bosh-plugin",
+                "bosh-hook",
             ] {
                 if name.starts_with(prefix) {
                     names.insert(name.into());

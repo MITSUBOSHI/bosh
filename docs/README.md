@@ -18,4 +18,6 @@ See the [implementation status](implementation-status.md) for verified behavior 
 8. [Security policy](security.md): trust boundaries, protections, and dependency checks.
 9. [Rust and zsh extension decision](decisions/0003-rust-zsh-security.md): additional mandatory requirements.
 
+10. [Plugins and hooks](plugins.md): explicit local loading, interactive callbacks, lifecycle, and trust boundaries.
+
 Design documents include proposals that have not been implemented. Consult the implementation status for currently available behavior.

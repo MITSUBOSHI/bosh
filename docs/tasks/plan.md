@@ -272,6 +272,18 @@ Dependencies: T20, T21. Targets: configuration, history, diagnostics, processes,
 
 Validation: secret non-recording, paste handling, unauthorized configuration, write failures, nesting bounds, and descriptor restoration. Remaining required protections prevent daily-use completion.
 
+### T23: Provide bosh plugins and interactive hooks
+
+Dependencies: T04, T08, T10. Targets: plugin loader, hook registry, interactive dispatch, documentation.
+
+- [x] Define the v1 contract, trust boundary, and distinction from arbitrary zsh plugin compatibility.
+- [x] Load explicit local regular files with bounded reads, whole-file parsing, duplicate suppression, and cycle detection.
+- [x] Provide listing and ordered precmd/preexec function registration/removal; preserve caller status and positional arguments.
+- [x] Verify success/failure/retry, unsupported files, non-interactive isolation, and real PTY dispatch.
+- [x] Provide an English authoring guide and runnable example.
+
+Validation: Rust integration/unit tests and `python3 scripts/test_plugins_pty.py`. This initial API excludes automatic startup activation, dependency resolution, unloading, ZLE widgets, and compdef; these require separate designs.
+
 ## Principal risks
 
 | Risk | Response |
@@ -284,4 +296,4 @@ Validation: secret non-recording, paste handling, unauthorized configuration, wr
 
 ## Completion criteria
 
-Meet T01–T22 acceptance criteria and all checkpoints, with no unsupported mandatory POSIX items. Document extension limits, implementation-defined choices, and runtime conditions. Record actual verification results here and in the [checklist](todo.md).
+Meet T01–T23 acceptance criteria and all checkpoints, with no unsupported mandatory POSIX items. Document extension limits, implementation-defined choices, and runtime conditions. Record actual verification results here and in the [checklist](todo.md).
