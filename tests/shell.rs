@@ -301,3 +301,27 @@ fn exported_unset_is_absent_from_child_environment() {
     let out = run("export X; set -u; printf '%s' \"$X\"");
     assert!(!out.status.success());
 }
+
+#[test]
+fn prefix_assignments_are_sequential_but_arguments_use_original_environment() {
+    stdout(
+        "A=old; A=one B=$A; printf '%s:%s\\n' \"$A\" \"$B\"; A=new B=$A sh -c 'printf \"%s:%s:%s\\n\" \"$A\" \"$B\" \"$1\"' sh \"$A\"; printf '%s:%s\\n' \"$A\" \"$B\"",
+        "one:one\nnew:new:one\none:one\n",
+    );
+}
+
+#[test]
+fn temporary_append_and_indexed_assignments_restore_original_variables() {
+    stdout(
+        "X=old; X+=new sh -c 'printf \"%s\\n\" \"$X\"'; printf '%s\\n' \"$X\"; a=(one two); a[1]=changed true; printf '%s:%s\\n' \"${a[1]}\" \"${a[2]}\"",
+        "oldnew\nold\none:two\n",
+    );
+}
+
+#[test]
+fn temporary_assignments_restore_unset_attributes_and_duplicate_names() {
+    stdout(
+        "export X; X=one X=two true; printf '%s\\n' \"${X-missing}\"; X=after; sh -c 'printf \"%s\\n\" \"$X\"'",
+        "missing\nafter\n",
+    );
+}

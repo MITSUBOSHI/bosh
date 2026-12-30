@@ -551,7 +551,7 @@ impl Shell {
             if let Some((key, raw)) = word.split_once('=') {
                 let base = key.split('[').next().unwrap_or(key).trim_end_matches('+');
                 if syntax::valid_name(base) {
-                    assignments.push((key.to_string(), self.one(raw)?));
+                    assignments.push((key.to_string(), raw.to_string()));
                     start += 1;
                     continue;
                 }
@@ -587,36 +587,43 @@ impl Shell {
             Some(
                 assignments
                     .iter()
-                    .map(|(k, _)| (k.clone(), self.env.vars.get(k).cloned()))
-                    .collect::<Vec<_>>(),
+                    .map(|(k, _)| {
+                        let name = k.split('[').next().unwrap_or(k).trim_end_matches('+');
+                        (name.to_string(), self.env.vars.get(name).cloned())
+                    })
+                    .collect::<BTreeMap<_, _>>(),
             )
         };
-        for (key, value) in &assignments {
-            self.assign(key, value.clone())?;
-            if !args.is_empty()
-                && let Some(v) = self.env.vars.get_mut(key)
-            {
-                v.exported = true;
+        let result = (|| {
+            for (key, raw) in &assignments {
+                let value = self.one(raw)?;
+                self.assign(key, value)?;
+                let name = key.split('[').next().unwrap_or(key).trim_end_matches('+');
+                if !args.is_empty()
+                    && let Some(v) = self.env.vars.get_mut(name)
+                {
+                    v.exported = true;
+                }
             }
-        }
-        if args.is_empty() {
-            return Ok(self.status_if_substitution(words));
-        }
-        let result = if let Some(body) = self.functions.get(&args[0]).cloned() {
-            let old = std::mem::replace(&mut self.args, args[1..].to_vec());
-            let result = self.eval(&body);
-            self.args = old;
-            if let Flow::Return(c) = self.flow {
-                self.flow = Flow::None;
-                Ok(c)
-            } else {
+            if args.is_empty() {
+                return Ok(self.status_if_substitution(words));
+            }
+            if let Some(body) = self.functions.get(&args[0]).cloned() {
+                let old = std::mem::replace(&mut self.args, args[1..].to_vec());
+                let result = self.eval(&body);
+                self.args = old;
+                if let Flow::Return(c) = self.flow {
+                    self.flow = Flow::None;
+                    Ok(c)
+                } else {
+                    result
+                }
+            } else if let Some(result) = self.builtin(&args) {
                 result
+            } else {
+                self.external(&args)
             }
-        } else if let Some(result) = self.builtin(&args) {
-            result
-        } else {
-            self.external(&args)
-        };
+        })();
         if let Some(saved) = saved {
             for (k, v) in saved {
                 if let Some(v) = v {
@@ -849,6 +856,31 @@ impl FdGuard {
             if let Some(fd) = saved {
                 system::close(fd);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod assignment_tests {
+    use super::*;
+
+    #[test]
+    fn temporary_environment_is_restored_after_assignment_errors() {
+        for code in [
+            "BOSH_TEST_A=new BOSH_TEST_R=bad true",
+            "BOSH_TEST_A=new BOSH_TEST_B=${BOSH_TEST_MISSING?} true",
+        ] {
+            let mut shell = Shell::new();
+            shell.env.vars.clear();
+            shell
+                .run("BOSH_TEST_A=original; readonly BOSH_TEST_R")
+                .unwrap();
+            let source = shell.env.vars["BOSH_TEST_A"].source.clone();
+            assert!(shell.run(code).is_err());
+            assert_eq!(shell.env.text("BOSH_TEST_A"), "original");
+            assert!(!shell.env.vars["BOSH_TEST_A"].exported);
+            assert_eq!(shell.env.vars["BOSH_TEST_A"].source, source);
+            assert!(!shell.env.vars.contains_key("BOSH_TEST_B"));
         }
     }
 }
