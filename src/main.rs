@@ -48,10 +48,24 @@ fn entry() -> i32 {
     }
     if args.first().is_some_and(|s| s == "--help") {
         outputln!(
-            "usage: bosh [-c COMMAND [NAME [ARG...]]] | [FILE [ARG...]] | -i | -s\nDevelopment shell. No startup files or history are loaded automatically."
+            "usage: bosh [-c COMMAND [NAME [ARG...]]] | [FILE [ARG...]] | -i | --init-plugin PATH -i | -s\nDevelopment shell. No startup files or history are loaded automatically."
         );
         return 0;
     }
+    let init_plugin = if args.first().is_some_and(|s| s == "--init-plugin") {
+        if args.len() != 3 || args[2] != "-i" {
+            diagnostic!("bosh: usage: --init-plugin PATH -i");
+            return 2;
+        }
+        Some(args[1].clone())
+    } else {
+        None
+    };
+    let args = if init_plugin.is_some() {
+        &args[2..]
+    } else {
+        &args[..]
+    };
     let mut shell = Shell::new();
     let input = match args.first().map(String::as_str) {
         Some("-c") => {
@@ -112,6 +126,22 @@ fn entry() -> i32 {
     } else {
         shell.interactive = true;
         system::interactive_signals();
+        if let Some(path) = init_plugin {
+            match shell.plugin_command(&["bosh-plugin".into(), "load".into(), path]) {
+                Ok(code) => {
+                    if let Flow::Exit(status) = shell.flow {
+                        return status;
+                    }
+                    if code != 0 {
+                        return code;
+                    }
+                }
+                Err(e) => {
+                    diagnostic!("bosh: startup: {e}");
+                    return 2;
+                }
+            }
+        }
         let config = rustyline::Config::builder()
             .max_history_size(1000)
             .unwrap()

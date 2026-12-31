@@ -67,3 +67,7 @@ Debian/Ubuntu and Arch package construction is implemented for x86_64 under the 
 ## License adoption (2026-12-31)
 
 The root LICENSE now contains MIT-derived permissions plus a direct/indirect cyberattack and violent-purpose restriction. This replaces the earlier never-adopted commercial-productization draft. Cargo references the license file, and Arch metadata uses `LicenseRef-bosh-use-restricted`. Package tests verify full license inclusion and correct identification. This is not standard MIT or OSI-approved open source, and the restriction has not received professional legal review.
+
+## Explicit startup increment (2026-12-31)
+
+`--init-plugin PATH -i` initializes interactive sessions through the existing validated plugin loader before the first prompt. Missing/invalid plugins and initialization failures stop startup. No implicit configuration discovery, POSIX ENV processing, or login-shell support is added. Integration tests cover initialization, argument preservation, invalid invocation, failure, and exit. This enables a dedicated bosh dotfiles session without claiming general zsh compatibility.

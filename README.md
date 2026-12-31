@@ -91,3 +91,5 @@ python3 scripts/test_plugins_pty.py
 Line editing, completion, and in-memory history use rustyline. Command history is not automatically written to disk. Input beginning with a space is also excluded from in-memory history.
 
 See [the documentation](docs/README.md) for the design and implementation plan, and [the security policy](docs/security.md) for protections and limitations. Project documentation is maintained in English.
+
+Interactive dotfiles can explicitly load a native startup plugin with `bosh --init-plugin PATH -i`. See [plugin startup](docs/plugins.md#explicit-interactive-startup). No startup files are discovered automatically.
