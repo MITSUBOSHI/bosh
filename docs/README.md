@@ -25,4 +25,6 @@ See the [implementation status](implementation-status.md) for verified behavior 
 
 13. [Licensing policy requirements](licensing-policy.md): workplace use, commercial productization restrictions, and unresolved distribution permissions; not an adopted license.
 
+14. [License draft and review matrix](licensing/review.md): proposed clauses, use cases, and adoption checklist; not an active license.
+
 Design documents include proposals that have not been implemented. Consult the implementation status for currently available behavior.

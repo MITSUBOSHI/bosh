@@ -38,7 +38,7 @@ A privately operated APT repository remains technically possible once the licens
 
 ## Next step
 
-Draft exact license terms and a permitted/prohibited use-case matrix for owner review. Until the owner approves the text, preserve the existing no-license state and do not publish binary artifacts or submit an AUR package.
+A proposed [license draft](licensing/license-draft.md) and [use-case matrix and review notes](licensing/review.md) are available for owner review. Draft 0.1 proposes explicit exceptions for package redistribution, paid general-purpose Linux distributions, and support services. These details require approval; they are not an adopted grant. Until the owner approves the text, preserve the existing no-license state and do not publish binary artifacts or submit an AUR package.
 
 ## Sources
 
