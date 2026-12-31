@@ -141,28 +141,9 @@ impl Completer for InputHelper {
                     }
                 }
             }
-            for name in [
-                "cd",
-                "pwd",
-                "exit",
-                "export",
-                "readonly",
-                "unset",
-                "bosh-env",
-                "bosh-credential",
-                "jobs",
-                "fg",
-                "bg",
-                "typeset",
-                "bosh-plugin",
-                "bosh-hook",
-                "bosh-bind",
-                "bosh-widget",
-                "bosh-history",
-                "bosh-prompt",
-            ] {
+            for name in crate::utility_builtins::NAMES {
                 if name.starts_with(prefix) {
-                    names.insert(name.into());
+                    names.insert((*name).into());
                 }
             }
             names.extend(

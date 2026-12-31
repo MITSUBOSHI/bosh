@@ -56,6 +56,8 @@ impl Shell {
                     Ok(code)
                 }
             }
+            "command" => self.command_builtin(args),
+            "umask" => self.umask_builtin(args),
             "cd" => self.cd(args),
             "pwd" => match std::env::current_dir() {
                 Ok(p) => {

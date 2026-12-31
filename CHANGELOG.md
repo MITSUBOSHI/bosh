@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add command lookup/execution bypass (`command -v/-V/-p`) and process-local numeric/symbolic `umask`; include all implemented builtins in completion.
+
 - Support shortest/longest parameter prefix and suffix pattern removal, including quoted patterns; reject invalid wait operands instead of silently succeeding.
 
 - Load validated user init.bosh for non-login interactive sessions, preserving personal settings when starting bosh directly.

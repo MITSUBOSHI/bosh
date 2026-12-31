@@ -257,5 +257,51 @@
     "name": "parameter_removal_boundaries",
     "code": "v=abc; printf '<%s><%s><%s><%s>\\n' \"${v#*}\" \"${v##*}\" \"${v%*}\" \"${v%%*}\"; v=; printf '<%s>\\n' \"${v#*}\"; set -- a.txt; printf '%s' \"${1%.txt}\"",
     "stdout": "<abc><><abc><>\n<>\na"
+  },
+  {
+    "name": "command_lookup_and_function_bypass",
+    "code": "cd() { printf wrong; }; command -v cd; command cd /; pwd; command -v bosh_missing_test || printf missing",
+    "stdout": "cd\n/\nmissing"
+  },
+  {
+    "name": "command_preserves_arguments",
+    "code": "printf() { echo wrong; }; command printf '<%s>\\n' 'two words' '$(touch injected)' '' ",
+    "stdout": "<two words>\n<$(touch injected)>\n<>\n",
+    "absent": [
+      "injected"
+    ]
+  },
+  {
+    "name": "command_default_path_is_temporary",
+    "code": "PATH=/missing; command -p sh -c 'printf default'; command -p printf '|%s' \"$PATH\"",
+    "stdout": "default|/missing"
+  },
+  {
+    "name": "command_query_never_executes",
+    "code": "sample() { touch injected; }; command -v sample; command -v cd; command -V cd",
+    "stdout": "sample\ncd\ncd is a shell builtin\n",
+    "absent": [
+      "injected"
+    ]
+  },
+  {
+    "name": "umask_numeric_and_inheritance",
+    "code": "umask 077; umask; sh -c 'umask'; (umask 022); umask",
+    "stdout": "0077\n0077\n0077\n"
+  },
+  {
+    "name": "umask_symbolic_mode",
+    "code": "umask 022; umask -S; umask u=rwx,g=rx,o=; umask; umask g+w,o+r; umask",
+    "stdout": "u=rwx,g=rx,o=rx\n0027\n0003\n"
+  },
+  {
+    "name": "invalid_umask_preserves_mask",
+    "code": "umask 077; umask invalid 2>/dev/null || umask",
+    "stdout": "0077\n"
+  },
+  {
+    "name": "umask_copy_permissions",
+    "code": "umask 077; umask g=u; umask; umask a+X; umask",
+    "stdout": "0007\n0006\n"
   }
 ]

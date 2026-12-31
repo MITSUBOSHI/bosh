@@ -19,6 +19,7 @@ mod startup;
 mod syntax;
 mod system;
 mod terminal;
+mod utility_builtins;
 use shell::{Flow, Shell};
 use std::io::{self, IsTerminal, Read};
 fn main() {
