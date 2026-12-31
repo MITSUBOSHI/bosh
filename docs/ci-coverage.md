@@ -25,6 +25,7 @@ The corpus found a real control-flow regression: `return` in a sourced file esca
 Use the toolchain in `rust-toolchain.toml`. On Linux, install Bash, zsh, direnv, Python 3 and standard Unix utilities, then run:
 
 ```sh
+cargo fetch --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 timeout 120s cargo test --locked
@@ -34,6 +35,8 @@ sh scripts/check-behavior.sh "$PWD/target/debug/bosh"
 sh scripts/check-behavior.sh "$PWD/target/release/bosh"
 python3 scripts/test_packaging.py
 ```
+
+Fetch without a target filter before packaging tests: offline license collection uses the entire locked dependency graph, including platform-specific packages that a native build does not download. CI must work with an initially empty Cargo cache.
 
 The cross-repository check additionally requires tmux and chezmoi; its exact fixture revision and verified tool download are in `.github/workflows/ci.yml`. Update that pin deliberately when the supported dotfiles configuration changes. Dotfiles CI independently tests its configuration against a fixed bosh baseline and current bosh main, so changes on either side can reveal integration drift.
 
