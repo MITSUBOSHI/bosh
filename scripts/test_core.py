@@ -47,6 +47,11 @@ def kill_session(session):
             pass
 
 
+BASH_VERSION = tuple(map(int, subprocess.check_output(
+    ['bash', '--noprofile', '--norc', '-c', 'printf "%s %s" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"'],
+    env={'PATH': '/usr/bin:/bin'}, text=True, timeout=5).split()))
+
+
 class CoreBehavior(unittest.TestCase):
     def check_case(self, case, executable):
         with tempfile.TemporaryDirectory(prefix='bosh-core-') as directory:
@@ -91,6 +96,9 @@ for case in CASES:
     def test(self, case=case):
         for executable in [['bash', '--noprofile', '--norc', '--posix'], [str(BOSH)]]:
             with self.subTest(shell=executable[0]):
+                minimum = tuple(case.get('bash_min_version', (0, 0)))
+                if executable[0] == 'bash' and BASH_VERSION < minimum:
+                    self.skipTest(f'reference Bash {minimum} required; bosh is still checked')
                 self.check_case(case, executable)
     setattr(CoreBehavior, 'test_' + case['name'], test)
 
