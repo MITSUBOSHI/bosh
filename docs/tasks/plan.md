@@ -144,9 +144,9 @@ Validation: PTY and everyday-terminal input/paste/resize checks. Document unsupp
 
 Dependencies: T10. Size: medium. Targets: persistence, search, completion.
 
-- [ ] Save/search history without losing entries across concurrent sessions.
+- [x] Save/search bounded history across concurrent sessions using locking and atomic replacement.
 - [ ] Complete commands and paths, correctly inserting candidates containing spaces or quotes.
-- [ ] Provide history exclusion, suspension, and deletion.
+- [x] Provide leading-space history exclusion, persistence off, and active-store clear.
 
 Validation: temporary history across restarts and concurrent sessions; completed text must execute with intended arguments.
 

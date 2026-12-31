@@ -8,8 +8,11 @@ mod builtins;
 mod direnv;
 mod environment;
 mod expand;
+mod history;
+mod interactive;
 mod jobs;
 mod plugins;
+mod prompt;
 mod shell;
 mod syntax;
 mod system;
@@ -48,10 +51,24 @@ fn entry() -> i32 {
     }
     if args.first().is_some_and(|s| s == "--help") {
         outputln!(
-            "usage: bosh [-c COMMAND [NAME [ARG...]]] | [FILE [ARG...]] | -i | -s\nDevelopment shell. No startup files or history are loaded automatically."
+            "usage: bosh [-c COMMAND [NAME [ARG...]]] | [FILE [ARG...]] | -i | --init-plugin PATH -i | -s\nDevelopment shell. No startup files or history are loaded automatically."
         );
         return 0;
     }
+    let init_plugin = if args.first().is_some_and(|s| s == "--init-plugin") {
+        if args.len() != 3 || args[2] != "-i" {
+            diagnostic!("bosh: usage: --init-plugin PATH -i");
+            return 2;
+        }
+        Some(args[1].clone())
+    } else {
+        None
+    };
+    let args = if init_plugin.is_some() {
+        &args[2..]
+    } else {
+        &args[..]
+    };
     let mut shell = Shell::new();
     let input = match args.first().map(String::as_str) {
         Some("-c") => {
@@ -112,79 +129,23 @@ fn entry() -> i32 {
     } else {
         shell.interactive = true;
         system::interactive_signals();
-        let config = rustyline::Config::builder()
-            .max_history_size(1000)
-            .unwrap()
-            .history_ignore_space(true)
-            .build();
-        let mut editor = match rustyline::Editor::<
-            terminal::InputHelper,
-            rustyline::history::MemHistory,
-        >::with_config(config)
-        {
-            Ok(e) => e,
-            Err(_) => {
-                diagnostic!("bosh: cannot initialize terminal");
-                return 2;
-            }
-        };
-        editor.set_helper(Some(terminal::InputHelper::new(shell.env.text("PATH"))));
-        let mut buffer = String::new();
-        loop {
-            shell.reap_jobs();
-            if buffer.is_empty() {
-                shell.dispatch_hooks("precmd", None);
-            }
-            if let Some(helper) = editor.helper_mut() {
-                helper.path = shell.env.text("PATH");
-            }
-            let line = match editor.readline(if buffer.is_empty() { "bosh$ " } else { "> " }) {
-                Ok(line) => line,
-                Err(rustyline::error::ReadlineError::Interrupted) => {
-                    buffer.clear();
-                    shell.status = 130;
-                    continue;
-                }
-                Err(rustyline::error::ReadlineError::Eof) => break,
-                Err(_) => {
-                    diagnostic!("bosh: terminal input failed");
-                    break;
-                }
-            };
-            if !line.starts_with(' ') {
-                let _ = editor.add_history_entry(line.as_str());
-            }
-            buffer.push_str(&line);
-            buffer.push('\n');
-            match syntax::parse(&buffer) {
-                Err(e)
-                    if e.starts_with("incomplete")
-                        || e.starts_with("expected then")
-                        || e.starts_with("expected done")
-                        || e.starts_with("expected fi")
-                        || e.starts_with("expected }") =>
-                {
-                    continue;
-                }
-                Err(e) => {
-                    diagnostic!("bosh: {e}");
-                    shell.status = 2;
-                }
-                Ok(node) => {
-                    shell.dispatch_hooks("preexec", Some(&buffer));
-                    if let Err(e) = shell.eval(&node) {
-                        diagnostic!("bosh: {e}");
-                        shell.status = 2;
+        if let Some(path) = init_plugin {
+            match shell.plugin_command(&["bosh-plugin".into(), "load".into(), path]) {
+                Ok(code) => {
+                    if let Flow::Exit(status) = shell.flow {
+                        return status;
+                    }
+                    if code != 0 {
+                        return code;
                     }
                 }
+                Err(e) => {
+                    diagnostic!("bosh: startup: {e}");
+                    return 2;
+                }
             }
-            buffer.clear();
-            if let Flow::Exit(c) = shell.flow {
-                return c;
-            }
-            shell.flow = Flow::None;
         }
-        shell.status
+        interactive::run(&mut shell)
     }
 }
 fn read_stdin() -> String {

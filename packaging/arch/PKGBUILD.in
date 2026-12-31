@@ -7,7 +7,7 @@ url='https://github.com/MITSUBOSHI/bosh'
 license=('@LICENSE@')
 depends=('glibc' 'libgcc')
 makedepends=('rustup' 'python')
-checkdepends=('zsh' 'direnv')
+checkdepends=('zsh' 'direnv' 'git')
 optdepends=('direnv: explicit project environment synchronization')
 options=('!lto' '!debug')
 source=('bosh-@VERSION@.tar.gz')
@@ -28,6 +28,7 @@ check() {
     cargo test --locked --offline
     python3 scripts/test_pty.py
     python3 scripts/test_plugins_pty.py
+    python3 scripts/test_interactive_pty.py
 }
 
 package() {

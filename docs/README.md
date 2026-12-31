@@ -28,3 +28,5 @@ See the [implementation status](implementation-status.md) for verified behavior 
 14. [License draft and review matrix](licensing/review.md): superseded commercial-productization proposal, retained as never-adopted history.
 
 Design documents include proposals that have not been implemented. Consult the implementation status for currently available behavior.
+
+- [Interactive editor, shared history, and prompts](interactive.md): native widgets and key bindings, private opt-in persistence, safe prompt themes, and validation.

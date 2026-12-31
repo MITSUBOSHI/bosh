@@ -110,6 +110,15 @@ impl Shell {
                     }
                 }
             }
+            "bosh-bind" | "bosh-widget" | "bosh-history" | "bosh-prompt" => {
+                match self.interactive_command(args) {
+                    Ok(code) => Ok(code),
+                    Err(e) => {
+                        diagnostic!("bosh: {e}");
+                        Ok(1)
+                    }
+                }
+            }
             "read" => self.read(args),
             "wait" => {
                 let pids = if args.len() == 1 {

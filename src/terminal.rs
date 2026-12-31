@@ -66,6 +66,10 @@ impl Completer for InputHelper {
                 "typeset",
                 "bosh-plugin",
                 "bosh-hook",
+                "bosh-bind",
+                "bosh-widget",
+                "bosh-history",
+                "bosh-prompt",
             ] {
                 if name.starts_with(prefix) {
                     names.insert(name.into());

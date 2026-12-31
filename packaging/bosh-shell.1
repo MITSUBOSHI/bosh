@@ -11,6 +11,10 @@ bosh-shell \- experimental Rust shell with environment provenance
 .br
 .B bosh-shell
 .RB [ -i " | " -s ]
+.br
+.B bosh-shell --init-plugin
+.I path
+.B -i
 .SH DESCRIPTION
 bosh targets POSIX.1-2024 with zsh-style arrays and conditional expressions.
 Compatibility is incomplete. Use it as a child shell while evaluating it.
@@ -24,6 +28,19 @@ explicitly executes a trusted local plugin.
 .br
 .B bosh-hook
 manages precmd and preexec function callbacks.
+.br
+.B --init-plugin PATH -i
+loads a trusted v1 plugin before the first interactive prompt.
+Initialization failure stops startup. No files are discovered implicitly.
+.br
+.B bosh-bind, bosh-widget
+configure native editor actions and trusted shell-function widgets.
+.br
+.B bosh-history
+provides opt-in private shared history; leading-space commands are excluded.
+.br
+.B bosh-prompt
+selects data-only prompt templates and built-in themes.
 .SH FILES
 Documentation is installed under /usr/share/doc/bosh-shell.
 Examples and the direnv helper are under /usr/share/bosh-shell.

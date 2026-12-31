@@ -57,3 +57,9 @@ Load the example explicitly and call `project_info`. Hooks activate only for sub
 ## Acceptance and validation
 
 Test function availability, provenance, duplicate/cyclic loads, initialization failure and retry, source/argument restoration, malformed input, file limits, and non-regular files. Test hook ordering, duplicate/removal behavior, status and argument preservation, failure isolation, and non-evaluation of input text. Verify actual prompt and pre-execution dispatch through a PTY and ensure non-interactive commands never auto-dispatch hooks.
+
+## Explicit interactive startup
+
+`bosh --init-plugin /absolute/path/to/init.bosh -i` loads one v1 plugin before the first prompt. Only this exact invocation form is supported; it cannot be combined with `-c` or a script argument. The plugin uses the same validation and provenance tracking as `bosh-plugin load`. Initialization failure aborts startup rather than opening a partially configured prompt. A top-level `exit` exits with its requested status. Registered prompt hooks run after successful initialization.
+
+There is still no implicit startup-file search: plain `bosh -i`, scripts, and `-c` retain their previous behavior. The caller chooses a trusted file explicitly. This supports the dotfiles `bosh-session` launcher without interpreting `.zshrc`, loading zsh plugins, or treating `ENV` as implemented POSIX startup behavior. The option does not sandbox configuration code or roll back its external effects.
