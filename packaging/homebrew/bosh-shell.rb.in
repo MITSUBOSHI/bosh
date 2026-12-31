@@ -1,0 +1,42 @@
+class BoshShell < Formula
+  desc "Experimental shell with environment provenance and native interactive controls"
+  homepage "https://github.com/MITSUBOSHI/bosh"
+  url "@URL@"
+  version "@VERSION@"
+  sha256 "@SHA256@"
+  license "LicenseRef-bosh-use-restricted"
+
+  depends_on "python@3.14" => :build
+  depends_on "rustup" => :build
+  depends_on :macos
+
+  def install
+    ENV["CARGO_HOME"] = buildpath/".cargo"
+    ENV["RUSTUP_HOME"] = buildpath/".rustup"
+    ENV.prepend_path "PATH", Formula["rustup"].opt_bin
+    system "rustup", "toolchain", "install", "@TOOLCHAIN@", "--profile", "minimal"
+    system "cargo", "fetch", "--locked"
+    system "cargo", "build", "--release", "--locked"
+    system Formula["python@3.14"].opt_bin/"python3.14", "scripts/package.py",
+           "stage", "--binary", "target/release/bosh", "--dest", "brew-stage"
+    bin.install "brew-stage/usr/bin/bosh-shell"
+    prefix.install "brew-stage/usr/share"
+  end
+
+  def caveats
+    <<~EOS
+      Experimental shell: POSIX and zsh compatibility are incomplete.
+      The custom license contains use restrictions; see share/licenses/bosh-shell/LICENSE.
+      Run bosh-shell as a child shell first. Login shell and /etc/shells are unchanged.
+    EOS
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/bosh-shell --version")
+    assert_equal "hello", shell_output("#{bin}/bosh-shell -c 'printf hello'")
+    (testpath/"source.bosh").write("return 7\n")
+    assert_equal "7", shell_output("#{bin}/bosh-shell -c '. ./source.bosh; printf %s $?'")
+    assert_path_exists share/"licenses/bosh-shell/LICENSE"
+    assert_path_exists share/"licenses/bosh-shell/THIRD-PARTY-NOTICES"
+  end
+end

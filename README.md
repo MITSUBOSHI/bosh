@@ -6,7 +6,7 @@ A shell written in Rust for everyday use in a personal terminal. POSIX.1-2024 co
 
 ## Build and run
 
-The current target is Linux, with UTF-8 input and environment variables. `rust-toolchain.toml` pins Rust 1.101.0, the [latest stable release](https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/) verified on 2026-12-30.
+Linux packages target Ubuntu 24.04 and Arch Linux on x86_64. macOS support for Apple Silicon and Intel is experimental, with native CI awaiting owner approval. Input and environment variables are UTF-8. `rust-toolchain.toml` pins Rust 1.101.0, the [latest stable release](https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/) verified on 2026-12-30.
 
 ```sh
 cargo build --release --locked
@@ -17,11 +17,29 @@ cargo build --release --locked
 
 bosh evaluates commands itself and starts external programs directly. It does not delegate entire scripts to another shell. Input can also come from `-c`, a script file, or standard input.
 
-## Linux packages
+## Install
 
-Packaging definitions are available for Debian/Ubuntu and Arch Linux. Distribution packages install the command as `bosh-shell` to avoid Debian's unrelated `bosh` package. They do not change your login shell or `/etc/shells`.
+The installed command is `bosh-shell`, avoiding a collision with Debian's unrelated `bosh`. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.1.0).
 
-See [Linux distribution](docs/distribution.md) for container builds, local `.deb` installation, and generated Arch PKGBUILD instructions. There is no published APT repository or AUR entry yet. The current [LICENSE](LICENSE) is MIT-derived with an additional prohibition on direct or indirect use for cyberattacks or any violent purpose. It is a custom license, not standard MIT. See the [licensing policy](docs/licensing-policy.md) for scope and limitations.
+```sh
+# Ubuntu 24.04, x86_64: download the .deb and SHA256SUMS from the release first
+sha256sum --ignore-missing --check SHA256SUMS
+sudo apt install ./bosh-shell_0.1.0-1_amd64.deb
+
+# Arch Linux, x86_64: download the .pkg.tar.zst and SHA256SUMS first
+sha256sum --ignore-missing --check SHA256SUMS
+sudo pacman -U ./bosh-shell-0.1.0-1-x86_64.pkg.tar.zst
+
+# macOS: experimental source build, native runtime validation pending
+brew install MITSUBOSHI/tap/bosh-shell
+
+# Run as a child shell
+bosh-shell
+```
+
+Homebrew downloads the checksummed source and pinned Rust toolchain; a prebuilt macOS bottle is not provided yet. No package changes your login shell or `/etc/shells`. There is no APT repository or AUR listing yet, so plain `apt install bosh-shell` and `yay -S bosh-shell` are not supported install routes.
+
+See [distribution and verification](docs/distribution.md). The current [LICENSE](LICENSE) is MIT-derived with additional use restrictions, not standard MIT. Packages retain the full license and dependency notices.
 
 ## Inspect the environment
 

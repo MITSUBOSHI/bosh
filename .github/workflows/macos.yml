@@ -1,0 +1,51 @@
+name: macOS and Homebrew
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    name: macOS (${{ matrix.runner }})
+    environment: ci-owner-approval
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          brew install direnv coreutils python@3.14 rustup
+          "$(brew --prefix rustup)/bin/rustup" toolchain install "$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')" --profile minimal
+          echo "$(brew --prefix rustup)/bin" >> "$GITHUB_PATH"
+          echo "BOSH_TEST_PATH=$(brew --prefix)/bin:/usr/bin:/bin" >> "$GITHUB_ENV"
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+      - name: Run native regression suites
+        run: |
+          timeout 120s cargo test --locked
+          timeout 120s cargo test --release --locked
+          cargo build --release --locked
+          sh scripts/check-behavior.sh "$PWD/target/debug/bosh"
+          sh scripts/check-behavior.sh "$PWD/target/release/bosh"
+      - name: Install and test the candidate Homebrew formula
+        run: |
+          python3 scripts/package.py arch --output "$RUNNER_TEMP/source"
+          archive=$(find "$RUNNER_TEMP/source" -name 'bosh-*.tar.gz')
+          tap="$(brew --repository)/Library/Taps/mitsuboshi/homebrew-ci"
+          python3 scripts/homebrew.py --archive "$archive" --url "file://$archive" --output "$tap/Formula/bosh-shell.rb"
+          brew install --build-from-source mitsuboshi/ci/bosh-shell
+          brew test mitsuboshi/ci/bosh-shell
+          bosh-shell -c 'printf installed'
+          brew uninstall bosh-shell
+          test ! -e "$(brew --prefix)/bin/bosh-shell"

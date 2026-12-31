@@ -14,12 +14,20 @@ pub fn exit(code: i32) -> ! {
 }
 pub fn pipe() -> io::Result<(RawFd, RawFd)> {
     let mut fds = [0; 2];
-    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } < 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok((fds[0], fds[1]))
+    if unsafe { libc::pipe(fds.as_mut_ptr()) } < 0 {
+        return Err(io::Error::last_os_error());
     }
+    for fd in fds {
+        if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
+            let error = io::Error::last_os_error();
+            close(fds[0]);
+            close(fds[1]);
+            return Err(error);
+        }
+    }
+    Ok((fds[0], fds[1]))
 }
+
 pub fn close(fd: RawFd) {
     unsafe {
         libc::close(fd);
@@ -180,15 +188,38 @@ pub fn readable(path: &str, mode: i32) -> bool {
     CString::new(path).is_ok_and(|p| unsafe { libc::access(p.as_ptr(), mode) == 0 })
 }
 
+#[cfg(target_os = "linux")]
 pub fn anonymous_file() -> io::Result<std::fs::File> {
     use std::os::fd::FromRawFd;
-    let name = c"bosh-heredoc";
-    let fd = unsafe { libc::memfd_create(name.as_ptr(), libc::MFD_CLOEXEC) };
+    let fd = unsafe { libc::memfd_create(c"bosh-heredoc".as_ptr(), libc::MFD_CLOEXEC) };
     if fd < 0 {
         Err(io::Error::last_os_error())
     } else {
         Ok(unsafe { std::fs::File::from_raw_fd(fd) })
     }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn anonymous_file() -> io::Result<std::fs::File> {
+    unlinked_file()
+}
+
+#[cfg(any(not(target_os = "linux"), test))]
+fn unlinked_file() -> io::Result<std::fs::File> {
+    use std::os::{fd::FromRawFd, unix::ffi::OsStrExt};
+    let path = std::env::temp_dir().join("bosh-heredoc-XXXXXX");
+    let mut template = CString::new(path.as_os_str().as_bytes())?.into_bytes_with_nul();
+    let fd = unsafe { libc::mkstemp(template.as_mut_ptr().cast()) };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let file = unsafe { std::fs::File::from_raw_fd(fd) };
+    if unsafe { libc::unlink(template.as_ptr().cast()) } < 0
+        || unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } < 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(file)
 }
 
 pub fn terminate_group(pid: i32) {
@@ -309,4 +340,42 @@ pub fn print(fd: i32, args: std::fmt::Arguments<'_>, newline: bool) {
 }
 pub fn take_output_error() -> bool {
     OUTPUT_ERROR.swap(false, std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        io::{Read, Seek, Write},
+        os::fd::AsRawFd,
+    };
+
+    #[test]
+    fn pipe_descriptors_close_on_exec() {
+        let (read, write) = pipe().unwrap();
+        for fd in [read, write] {
+            assert_ne!(
+                unsafe { libc::fcntl(fd, libc::F_GETFD) } & libc::FD_CLOEXEC,
+                0
+            );
+            close(fd);
+        }
+    }
+
+    #[test]
+    fn anonymous_file_is_private_unlinked_and_seekable() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let mut file = unlinked_file().unwrap();
+        assert_eq!(file.metadata().unwrap().nlink(), 0);
+        assert_eq!(file.metadata().unwrap().permissions().mode() & 0o077, 0);
+        assert_ne!(
+            unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GETFD) } & libc::FD_CLOEXEC,
+            0
+        );
+        file.write_all(b"heredoc").unwrap();
+        file.rewind().unwrap();
+        let mut content = String::new();
+        file.read_to_string(&mut content).unwrap();
+        assert_eq!(content, "heredoc");
+    }
 }

@@ -215,12 +215,9 @@ fn condition_rhs_substitution_runs_once() {
 }
 #[test]
 fn descriptor_redirection_survives_file_drop() {
+    stdout("3</dev/null sh -c 'test -e /dev/fd/3'; echo $?", "0\n");
     stdout(
-        "3</dev/null sh -c 'test -e /proc/self/fd/3'; echo $?",
-        "0\n",
-    );
-    stdout(
-        "3</dev/null 10</dev/null sh -c 'test -e /proc/self/fd/3 && test -e /proc/self/fd/10'; echo $?",
+        "3</dev/null 10</dev/null sh -c 'test -e /dev/fd/3 && test -e /dev/fd/10'; echo $?",
         "0\n",
     );
 }

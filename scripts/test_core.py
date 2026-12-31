@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import resource
+import platform
 import signal
 import subprocess
 import tempfile
@@ -22,6 +23,21 @@ def limit_output():
 
 def kill_session(session):
     # bosh deliberately puts pipelines/background jobs in their own process groups.
+    if platform.system() == 'Darwin':
+        rows = subprocess.check_output(['ps', '-axo', 'pid=,ppid='], text=True, timeout=5)
+        pairs = [tuple(map(int, row.split())) for row in rows.splitlines()]
+        descendants = {session}
+        while True:
+            found = {pid for pid, parent in pairs if parent in descendants}
+            if found <= descendants:
+                break
+            descendants |= found
+        for pid in descendants:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        return
     for entry in Path('/proc').glob('[0-9]*'):
         try:
             pid = int(entry.name)
@@ -70,6 +86,8 @@ class CoreBehavior(unittest.TestCase):
 
 
 for case in CASES:
+    if 'platforms' in case and platform.system() not in case['platforms']:
+        continue
     def test(self, case=case):
         for executable in [['bash', '--noprofile', '--norc', '--posix'], [str(BOSH)]]:
             with self.subTest(shell=executable[0]):

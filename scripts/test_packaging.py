@@ -56,6 +56,24 @@ class PackagingTests(unittest.TestCase):
             self.assertTrue(any(n.endswith('/LICENSE') for n in names))
             self.assertFalse(any('/target/' in n or '/.git/' in n or '/dist/' in n for n in names))
 
+    def test_homebrew_recipe_pins_archive_and_preserves_license_payload(self):
+        spec = importlib.util.spec_from_file_location('homebrew', Path(__file__).with_name('homebrew.py'))
+        homebrew = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(homebrew)
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / 'source.tar.gz'
+            archive.write_bytes(b'fixture')
+            text = homebrew.render(archive, 'https://example.com/source.tar.gz')
+            self.assertIn(hashlib.sha256(b'fixture').hexdigest(), text)
+            self.assertIn('license "LicenseRef-bosh-use-restricted"', text)
+            self.assertIn('scripts/package.py', text)
+            self.assertIn('prefix.install "brew-stage/usr/share"', text)
+            self.assertNotIn('@VERSION@', text)
+            for url in ['http://example.com/source', 'https://example.com/#{system("bad")}',
+                        'https://example.com/"', 'https://example.com/\n']:
+                with self.assertRaises(ValueError):
+                    homebrew.render(archive, url)
+
     def test_staging_rejects_root_and_source_directory(self):
         for root in (Path('/'), packaging.ROOT):
             with self.assertRaises(ValueError):

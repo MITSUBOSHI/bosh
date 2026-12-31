@@ -2,6 +2,7 @@
 """Exercise native widgets, history sharing and prompt themes through real PTYs."""
 import json
 import os
+import platform
 from pathlib import Path
 import pty
 import select
@@ -19,7 +20,7 @@ class Session:
         if self.pid == 0:
             os.chdir(cwd or home)
             env = {'HOME': str(home), 'PATH': '/usr/bin:/bin', 'TERM': 'xterm',
-                   'USER': 'tester', 'LC_ALL': 'C.UTF-8'}
+                   'USER': 'tester', 'LC_ALL': 'en_US.UTF-8' if platform.system() == 'Darwin' else 'C.UTF-8'}
             env.update(extra or {})
             os.execve(BINARY, [BINARY, '--init-plugin', str(plugin), '-i'], env)
 

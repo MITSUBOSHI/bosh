@@ -121,7 +121,7 @@
   },
   {
     "name": "pipeline_larger_than_pipe_capacity",
-    "code": "head -c 262144 /dev/zero | wc -c | tr -d '[:space:]'",
+    "code": "dd if=/dev/zero bs=262144 count=1 2>/dev/null | wc -c | tr -d '[:space:]'",
     "stdout": "262144"
   },
   {
@@ -131,7 +131,7 @@
   },
   {
     "name": "large_command_substitution",
-    "code": "x=$(head -c 131072 /dev/zero | tr '\\000' x); printf '%s' \"${#x}\"",
+    "code": "x=$(dd if=/dev/zero bs=131072 count=1 2>/dev/null | tr '\\000' x); printf '%s' \"${#x}\"",
     "stdout": "131072"
   },
   {
@@ -205,9 +205,12 @@
   },
   {
     "name": "oversized_external_argument_fails_explicitly",
-    "code": "x=$(head -c 131072 /dev/zero | tr '\\000' x); /usr/bin/printf '%s' \"$x\"",
+    "code": "x=$(dd if=/dev/zero bs=131072 count=1 2>/dev/null | tr '\\000' x); /usr/bin/printf '%s' \"$x\"",
     "stdout": "",
     "stderr": "nonempty",
-    "status": 126
+    "status": 126,
+    "platforms": [
+      "Linux"
+    ]
   }
 ]
