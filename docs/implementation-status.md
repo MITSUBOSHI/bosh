@@ -14,7 +14,7 @@ A development version builds with Rust 1.101.0. POSIX compatibility, zsh-style c
 | Options | Basic nounset, noglob, errexit, and pipefail behavior |
 | zsh extensions | One-based and negative indices, index-zero reads and rejected assignments, array expansion, slices, basic associative arrays |
 | Conditions | Strings, glob patterns, basic file predicates, numeric comparisons, logical operations, short-circuiting, POSIX regex and MATCH/match |
-| Interactive use | Line editing, basic completion, in-memory history, bracketed paste, foreground jobs, interruption, suspension and resumption |
+| Interactive use | Line editing, native widgets/key bindings, basic completion, opt-in shared history, prompt themes, bracketed paste, foreground jobs, interruption, suspension and resumption |
 | Environment explanation | Sources for inherited values, user assignments, explicitly loaded files, and direnv changes; values redacted in explanations |
 | Plugins | Explicit local v1 plugin loading, canonical-path deduplication, cycle detection, listing, and ordered precmd/preexec function hooks |
 | direnv | Explicit JSON synchronization, unloading, optional helper-based file paths, file display and editor launch |
@@ -29,7 +29,7 @@ Unset and empty values are distinct. `export X` and `readonly X` preserve the un
 
 Required zsh extension work includes extended globbing, all file predicates, array subscript flags and slice assignment, special-parameter interactions, regex mbegin/mend, and complete capture-count handling. Implemented arrays and `[[ ... ]]` do not establish general zsh compatibility.
 
-Daily-use work includes safe persistent configuration editing, startup configuration, explicit opt-in persistent history, pre-prompt direnv synchronization, and validation of all job termination patterns. File-level provenance is recorded, but assignment line numbers and previous-value display are not implemented.
+Daily-use work still includes safe persistent configuration editing, full startup rules, and validation of all job termination patterns. Explicit startup plugins, opt-in shared history, native editing widgets, safe prompt themes, and hook-based pre-prompt direnv synchronization are implemented. File-level provenance is recorded, but assignment line numbers and previous-value display are not implemented.
 
 ## Validation
 
@@ -71,3 +71,9 @@ The root LICENSE now contains MIT-derived permissions plus a direct/indirect cyb
 ## Explicit startup increment (2026-12-31)
 
 `--init-plugin PATH -i` initializes interactive sessions through the existing validated plugin loader before the first prompt. Missing/invalid plugins and initialization failures stop startup. No implicit configuration discovery, POSIX ENV processing, or login-shell support is added. Integration tests cover initialization, argument preservation, invalid invocation, failure, and exit. This enables a dedicated bosh dotfiles session without claiming general zsh compatibility.
+
+## Native interactive features (2026-12-31)
+
+The [interactive design](interactive.md) defines bosh-bind, bosh-widget, bosh-history, and bosh-prompt. Widgets run trusted shell functions outside raw terminal mode, preserve the caller's status/arguments, and return edited UTF-8 text without implicit execution. History is memory-only by default; explicit persistence uses private files, bounded locking, merge-before-write, and atomic JSONL replacement. Prompt tokens are not evaluated as shell code; control characters are escaped and Git queries are bounded. Dotfiles enables these features and maps its history/navigation keys to native equivalents.
+
+Tests cover concurrent history writers, active session sharing and restart, malformed/unsafe storage, exclusion and clearing, Unicode cursors, input replacement, interactive callback terminal use, Git/status themes, and timeout/escape handling. ZLE API compatibility, sheldon plugins, right prompts, and full shell conformance remain incomplete.

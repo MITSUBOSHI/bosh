@@ -32,6 +32,15 @@ manages precmd and preexec function callbacks.
 .B --init-plugin PATH -i
 loads a trusted v1 plugin before the first interactive prompt.
 Initialization failure stops startup. No files are discovered implicitly.
+.br
+.B bosh-bind, bosh-widget
+configure native editor actions and trusted shell-function widgets.
+.br
+.B bosh-history
+provides opt-in private shared history; leading-space commands are excluded.
+.br
+.B bosh-prompt
+selects data-only prompt templates and built-in themes.
 .SH FILES
 Documentation is installed under /usr/share/doc/bosh-shell.
 Examples and the direnv helper are under /usr/share/bosh-shell.

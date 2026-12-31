@@ -22,6 +22,9 @@ pub enum Flow {
 }
 #[derive(Clone)]
 pub struct Shell {
+    pub ui: crate::interactive::Settings,
+    pub history: crate::history::SharedHistory,
+    pub prompt: crate::prompt::PromptConfig,
     pub plugins: crate::plugins::Plugins,
     pub env: Environment,
     pub env_files: Vec<crate::direnv::EnvFile>,
@@ -48,6 +51,9 @@ pub struct Shell {
 impl Shell {
     pub fn new() -> Self {
         Self {
+            ui: crate::interactive::Settings::default(),
+            history: crate::history::SharedHistory::default(),
+            prompt: crate::prompt::PromptConfig::default(),
             plugins: crate::plugins::Plugins::default(),
             env: Environment::inherited(),
             env_files: Vec::new(),

@@ -16,6 +16,7 @@ RUN cargo fetch --locked \
     && cargo build --release --locked \
     && python3 scripts/test_pty.py \
     && python3 scripts/test_plugins_pty.py \
+    && python3 scripts/test_interactive_pty.py \
     && python3 scripts/test_packaging.py \
     && python3 scripts/package.py deb --binary target/release/bosh --output /out \
     && sh packaging/verify-deb.sh /out/*.deb
