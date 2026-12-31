@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add explicit command-scoped credential profiles, private file mappings, 1Password delegation, source-only inspection and CLI function-wrapper examples.
+- Test parent environment isolation, argument forwarding, source failures and interactive credential-launcher job control.
+
 ## 0.1.1 — 2026-12-31 (experimental)
 
 - Make secure, simple operation the primary design goal, with an explicit threat model and release gates.

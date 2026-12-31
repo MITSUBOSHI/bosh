@@ -119,3 +119,7 @@ Interactive dotfiles can explicitly load a native startup plugin with `bosh --in
 Native widgets/key bindings, private shared history, and prompt themes are available through an explicit startup plugin. Use `bosh-bind`, `bosh-widget`, `bosh-history`, and `bosh-prompt`; see the [interactive guide and example](docs/interactive.md). Persistence is off by default. Leading-space commands are excluded, but secrets are not detected automatically. This is a bosh API, not compatibility with zsh's ZLE plugins or themes.
 
 Run `python3 scripts/test_interactive_pty.py` after `cargo test --locked` to verify the interactive features, including two-session history sharing and Unicode editing.
+
+## Command-scoped API keys (development)
+
+Use `bosh-credential` profiles to reference private files or 1Password items and supply values only when a fixed command starts. Wrap Codex or another CLI in a function without exporting keys into the parent shell. See [credential profiles](docs/credentials.md) for setup, formats, and trust boundaries. This feature is newer than the v0.1.1 downloads.

@@ -313,3 +313,13 @@ No automatic login-shell change or remote registry publication is included in pa
 ## Completion criteria
 
 Meet T01–T24 acceptance criteria and all checkpoints, with no unsupported mandatory POSIX items. Document extension limits, implementation-defined choices, and runtime conditions. Record actual verification results here and in the [checklist](todo.md).
+
+## Credential integrations
+
+- [x] Design command-scoped references and explicit trust boundaries.
+- [x] Implement private text/JSON/literal-dotenv mappings, source inspection and function wrappers.
+- [x] Delegate 1Password references to its official CLI; validate with synthetic providers.
+- [ ] Validate real provider authentication and native macOS terminal flows.
+- [ ] Design LastPass and encrypted-file adapters without generic shell-command providers.
+- [ ] Design SSH agent selection and server-supported OTP flows.
+- [ ] Review restricted provider permissions separately from trusted shell plugins.

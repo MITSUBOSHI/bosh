@@ -60,6 +60,7 @@ impl Completer for InputHelper {
                 "readonly",
                 "unset",
                 "bosh-env",
+                "bosh-credential",
                 "jobs",
                 "fg",
                 "bg",

@@ -89,6 +89,13 @@ impl Shell {
             },
             "." => self.source_file(args),
             "eval" => self.run(&args[1..].join(" ")),
+            "bosh-credential" => match self.credential_command(args) {
+                Ok(code) => Ok(code),
+                Err(error) => {
+                    diagnostic!("bosh: {error}");
+                    Ok(1)
+                }
+            },
             "bosh-env" => match self.inspect_env(args) {
                 Ok(code) => Ok(code),
                 Err(e) => {

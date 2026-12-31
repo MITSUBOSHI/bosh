@@ -5,6 +5,7 @@ macro_rules! diagnostic {
     ($($arg:tt)*) => { crate::system::print(2, format_args!("{}", crate::terminal::safe(&format!($($arg)*))), true) };
 }
 mod builtins;
+mod credentials;
 mod direnv;
 mod environment;
 mod expand;

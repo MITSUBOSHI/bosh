@@ -53,3 +53,7 @@ Hooks accept registered function names rather than command strings. Interactive 
 Report vulnerabilities through the repository's [private advisory form](https://github.com/MITSUBOSHI/bosh/security/advisories/new); see [SECURITY.md](../SECURITY.md). Do not place credentials or exploit details for an unfixed issue in a public issue.
 
 No external security audit has been completed. Arbitrary scripts and external programs can consume unbounded CPU/memory or modify user files. General script and command-substitution memory budgets, persistent fuzzing, and stronger unsafe/FFI verification remain outstanding. Use operating-system isolation when running untrusted code. This shell does not promise protection from every current or future vulnerability.
+
+## Command-scoped credentials
+
+The development credential launcher forks before reading private source values, uses an explicit inheritance list and fixed absolute executables, and never evaluates credential file contents. Profile inspection does not resolve values. Provider/target code remains trusted and may retain or disclose supplied secrets; general plugins are not isolated. See [the threat model and limitations](decisions/0009-credential-profiles.md).
