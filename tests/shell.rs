@@ -253,10 +253,19 @@ fn bare_exec_does_not_retain_a_later_redirection() {
 }
 #[test]
 fn builtin_write_failure_is_not_a_panic_or_a_leak() {
-    let out = run("pwd >/dev/full; echo reached");
+    let out = run("pwd >&-; printf 'status=%s\\n' \"$?\"; echo reached");
     assert_eq!(out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&out.stdout), "reached\n");
-    assert!(!String::from_utf8_lossy(&out.stderr).contains("panicked"));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "status=1\nreached\n");
+    assert!(out.stderr.is_empty());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn builtin_disk_full_failure_restores_stdout() {
+    let out = run("pwd >/dev/full; printf 'status=%s\\n' \"$?\"; echo reached");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "status=1\nreached\n");
+    assert!(out.stderr.is_empty());
 }
 
 #[test]

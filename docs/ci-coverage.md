@@ -43,6 +43,8 @@ The cross-repository check additionally requires tmux and chezmoi; its exact fix
 
 ## Limits
 
+Builtin write-error recovery uses a closed stdout descriptor on every supported Unix platform. Linux additionally exercises ENOSPC through /dev/full; macOS does not provide that device. Both cases verify failure status, restored stdout and absence of leaked output or panic diagnostics.
+
 These are representative regression contracts, not full POSIX certification or full zsh compatibility. Known unsupported POSIX areas remain tracked in the implementation documentation. Bash POSIX mode is the current reference, not an independent standards conformance suite. External `printf` remains subject to OS argument-size limits; the corpus checks oversized external arguments explicitly and uses string length to validate large substitutions. This is not equivalent to a shell builtin `printf`.
 
 Native macOS jobs are defined separately and require actual successful execution; cross-compilation is insufficient. Coverage does not establish non-UTF-8 behavior, every optional tool/plugin combination, long-duration interactive reliability, exhaustive fuzz coverage, or a line-coverage percentage. Native dotfiles migration remains a separate PR; testing its pinned fixture does not deploy it to users. GitHub runs require MITSUBOSHI's explicit environment approval. A local pass or an approval-waiting run must not be reported as a completed GitHub CI pass.
