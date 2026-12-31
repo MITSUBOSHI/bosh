@@ -5,6 +5,7 @@ use std::{fs::OpenOptions, io::Read, os::unix::fs::OpenOptionsExt, path::Path};
 pub struct PromptConfig {
     pub format: String,
     pub continuation: String,
+    pub right: String,
     pub color: bool,
 }
 impl Default for PromptConfig {
@@ -12,6 +13,7 @@ impl Default for PromptConfig {
         Self {
             format: "bosh$ ".into(),
             continuation: "> ".into(),
+            right: String::new(),
             color: false,
         }
     }
@@ -30,7 +32,7 @@ fn render(template: &str, mut value: impl FnMut(&str) -> String) -> Result<Strin
         output.push_str(&safe(&rest[..start]));
         let end = rest[start..].find('}').ok_or("unclosed prompt token")? + start;
         let name = &rest[start + 1..end];
-        if !matches!(name, "user" | "host" | "cwd" | "git" | "status") {
+        if !matches!(name, "user" | "host" | "cwd" | "git" | "status" | "error") {
             return Err("unknown prompt token".into());
         }
         output.push_str(&safe(&value(name).chars().take(1024).collect::<String>()));
@@ -55,6 +57,12 @@ impl PromptConfig {
         } else {
             &self.format
         };
+        self.display_template(shell, template)
+    }
+    pub fn display_right(&self, shell: &Shell) -> (String, String) {
+        self.display_template(shell, &self.right)
+    }
+    fn display_template(&self, shell: &Shell, template: &str) -> (String, String) {
         let branch = if template.contains("{git}") {
             git_branch()
         } else {
@@ -90,6 +98,13 @@ impl PromptConfig {
             }
             "git" => branch.clone(),
             "status" => shell.status.to_string(),
+            "error" => {
+                if shell.status == 0 {
+                    String::new()
+                } else {
+                    format!(" [{}]", shell.status)
+                }
+            }
             _ => unreachable!(),
         })
         .unwrap_or_else(|_| "bosh$ ".into());

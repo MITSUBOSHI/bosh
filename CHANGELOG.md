@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a right-aligned prompt and failure-only status token; restore tilde-path and function Tab completion with directory filtering for cd.
+
 - Support login-shell invocation with -l/--login or login argv[0], bosh-specific startup profiles and --noprofile recovery.
 
 - Add explicit command-scoped credential profiles, private file mappings, 1Password delegation, source-only inspection and CLI function-wrapper examples.

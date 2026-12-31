@@ -55,6 +55,7 @@ fn canonical_key(text: &str) -> String {
 fn action(name: &str) -> Option<Cmd> {
     Some(match name {
         "accept-line" => Cmd::AcceptLine,
+        "complete" => Cmd::Complete,
         "reverse-search-history" => Cmd::ReverseSearchHistory,
         "history-search-backward" => Cmd::HistorySearchBackward,
         "history-search-forward" => Cmd::HistorySearchForward,
@@ -114,6 +115,7 @@ impl Shell {
             }
             ["bosh-prompt"] => {
                 outputln!("format: {}", crate::prompt::safe(&self.prompt.format));
+                outputln!("right: {}", crate::prompt::safe(&self.prompt.right));
                 outputln!(
                     "continuation: {}",
                     crate::prompt::safe(&self.prompt.continuation)
@@ -132,10 +134,16 @@ impl Shell {
                 }
                 .into();
             }
-            ["bosh-prompt", which @ ("format" | "continuation"), template] => {
+            [
+                "bosh-prompt",
+                which @ ("format" | "continuation" | "right"),
+                template,
+            ] => {
                 crate::prompt::validate(template)?;
                 if *which == "format" {
                     self.prompt.format = (*template).into();
+                } else if *which == "right" {
+                    self.prompt.right = (*template).into();
                 } else {
                     self.prompt.continuation = (*template).into();
                 }
@@ -249,6 +257,7 @@ pub fn run(shell: &mut Shell) -> i32 {
     let config = rustyline::Config::builder()
         .max_history_size(10000)
         .unwrap()
+        .completion_type(rustyline::CompletionType::List)
         .history_ignore_space(true)
         .build();
     let mut editor = match rustyline::Editor::<
@@ -308,10 +317,18 @@ pub fn run(shell: &mut Shell) -> i32 {
                 bound.push(key);
             }
         }
+        let prompt = shell.prompt.display(shell, !buffer.is_empty());
         if let Some(helper) = editor.helper_mut() {
             helper.path = shell.env.text("PATH");
+            helper.home = shell.env.text("HOME");
+            helper.commands = shell.functions.keys().cloned().collect();
+            let right = if buffer.is_empty() && shell.env.text("TERM") != "dumb" {
+                shell.prompt.display_right(shell)
+            } else {
+                (String::new(), String::new())
+            };
+            helper.set_prompt(&prompt.0, right);
         }
-        let prompt = shell.prompt.display(shell, !buffer.is_empty());
         let input = if let Some((text, cursor)) = initial.take() {
             editor.readline_with_initial(&prompt, (&text[..cursor], &text[cursor..]))
         } else {
