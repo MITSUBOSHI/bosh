@@ -134,10 +134,14 @@ impl Shell {
                         .flat_map(|j| j.pids)
                         .collect::<Vec<_>>()
                 } else {
-                    args[1..]
+                    let parsed = args[1..]
                         .iter()
-                        .filter_map(|s| s.parse::<i32>().ok())
-                        .collect()
+                        .map(|s| s.parse::<i32>())
+                        .collect::<std::result::Result<Vec<_>, _>>();
+                    match parsed {
+                        Ok(pids) if pids.iter().all(|pid| *pid > 0) => pids,
+                        _ => return Some(Err("invalid wait operand".into())),
+                    }
                 };
                 let mut code = 0;
                 for pid in pids {

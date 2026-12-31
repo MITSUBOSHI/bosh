@@ -212,5 +212,22 @@
     "platforms": [
       "Linux"
     ]
+  },
+  {
+    "name": "parameter_pattern_removal",
+    "code": "v=a.b.c; printf '%s|%s|%s|%s\\n' \"${v#*.}\" \"${v##*.}\" \"${v%.*}\" \"${v%%.*}\"; v=file.txt; printf '%s\\n' \"${v%.txt}\"",
+    "stdout": "b.c|c|a.b|a\nfile\n"
+  },
+  {
+    "name": "parameter_removal_literal_and_expanded_patterns",
+    "code": "v='a*b'; p='a*'; printf '%s|%s|%s|%s\\n' \"${v#'a*'}\" \"${v#$p}\" \"${v#\"$p\"}\" \"${v%nomatch}\"; unset v; printf '<%s>\\n' \"${v%*}\"",
+    "stdout": "b|*b|b|a*b\n<>\n"
+  },
+  {
+    "name": "wait_invalid_operand",
+    "code": "wait not-a-pid",
+    "stdout": "",
+    "status": "nonzero",
+    "stderr": "nonempty"
   }
 ]

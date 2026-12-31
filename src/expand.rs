@@ -278,6 +278,30 @@ impl Shell {
                 false,
             ));
         }
+        for op in ["##", "%%", "#", "%"] {
+            if let Some((key, word)) = name.split_once(op) {
+                if !crate::syntax::valid_name(key) && key.parse::<usize>().is_err() {
+                    continue;
+                }
+                let (values, _) = self.parameter(key)?;
+                let value = values.first().cloned().unwrap_or_default();
+                let pattern = self.expand(word, Mode::Pattern)?.join(" ");
+                let prefix = op.starts_with('#');
+                let longest = op.len() == 2;
+                let mut boundaries: Vec<_> = value.char_indices().map(|(i, _)| i).collect();
+                boundaries.push(value.len());
+                if prefix == longest {
+                    boundaries.reverse();
+                }
+                for i in boundaries {
+                    let (head, tail) = value.split_at(i);
+                    if system::pattern(&pattern, if prefix { head } else { tail }) {
+                        return Ok((vec![if prefix { tail } else { head }.into()], false));
+                    }
+                }
+                return Ok((vec![value], false));
+            }
+        }
         for op in [":-", ":=", ":+", ":?", "-", "=", "+", "?"] {
             if let Some((key, word)) = name.split_once(op) {
                 if !crate::syntax::valid_name(key) {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support shortest/longest parameter prefix and suffix pattern removal, including quoted patterns; reject invalid wait operands instead of silently succeeding.
+
 - Load validated user init.bosh for non-login interactive sessions, preserving personal settings when starting bosh directly.
 
 - Install the executable as `bosh`, retaining `bosh-shell` as a compatibility link and package name. Declare Debian/Arch conflicts with the unrelated `bosh` package.
