@@ -28,7 +28,7 @@ CODEOWNERS and workflow files in Git are not enough by themselves. GitHub-side p
 
 Required GitHub Actions check names: `Rust checks`, `packages (debian)`, `packages (arch)`.
 
-Rust checks run formatting, Clippy, unit/integration tests, release build, all three PTY suites, and package-layout tests. Distribution jobs build/install/remove packages in Debian/Arch containers and verify the Debian package on Ubuntu. Approval controls whether these checks execute; waiting for approval is not a successful check.
+Rust checks run formatting, Clippy, debug/release Rust and behavioral tests, all three PTY suites, package-layout tests, and pinned native dotfiles integration tests. See [CI regression coverage](ci-coverage.md) for contracts and limitations. Distribution jobs build/install/remove packages in Debian/Arch containers and verify the Debian package on Ubuntu. Approval controls whether these checks execute; waiting for approval is not a successful check.
 
 ## References
 

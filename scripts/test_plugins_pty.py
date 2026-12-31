@@ -8,7 +8,7 @@ import signal
 import tempfile
 import time
 
-binary = str(pathlib.Path(__file__).resolve().parents[1] / 'target/debug/bosh')
+binary = str(pathlib.Path(os.environ.get('BOSH_BIN', pathlib.Path(__file__).resolve().parents[1] / 'target/debug/bosh')).resolve())
 with tempfile.TemporaryDirectory(prefix='bosh-plugin-pty-') as directory:
     root = pathlib.Path(directory)
     events = root / 'events'

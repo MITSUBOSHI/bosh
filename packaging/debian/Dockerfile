@@ -12,11 +12,10 @@ COPY . .
 RUN cargo fetch --locked \
     && cargo fmt --check \
     && cargo clippy --locked --all-targets -- -D warnings \
-    && cargo test --locked \
+    && timeout 120s cargo test --locked \
+    && timeout 120s cargo test --release --locked \
     && cargo build --release --locked \
-    && python3 scripts/test_pty.py \
-    && python3 scripts/test_plugins_pty.py \
-    && python3 scripts/test_interactive_pty.py \
+    && sh scripts/check-behavior.sh "$PWD/target/release/bosh" \
     && python3 scripts/test_packaging.py \
     && python3 scripts/package.py deb --binary target/release/bosh --output /out \
     && sh packaging/verify-deb.sh /out/*.deb

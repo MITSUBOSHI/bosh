@@ -1,0 +1,213 @@
+[
+  {
+    "name": "quoted_empty_and_literal_arguments",
+    "code": "printf '<%s>\\n' '' 'a b' '$HOME' '$(touch injected)'",
+    "stdout": "<>\n<a b>\n<$HOME>\n<$(touch injected)>\n",
+    "absent": [
+      "injected"
+    ]
+  },
+  {
+    "name": "unset_empty_parameter_expansion",
+    "code": "unset x; printf '%s:%s\\n' \"${x-fallback}\" \"${x+set}\"; x=; printf '%s:%s:%s\\n' \"${x-fallback}\" \"${x:-fallback}\" \"${x+set}\"",
+    "stdout": "fallback:\n:fallback:set\n"
+  },
+  {
+    "name": "positional_shift_and_quoted_at",
+    "code": "set -- 'a b' '' c; printf '<%s>\\n' \"$@\"; shift 2; printf '%s:%s\\n' \"$#\" \"$1\"",
+    "stdout": "<a b>\n<>\n<c>\n1:c\n"
+  },
+  {
+    "name": "glob_preserves_spaces",
+    "files": {
+      "a.txt": "",
+      "space name.txt": ""
+    },
+    "code": "printf '<%s>\\n' *.txt",
+    "stdout": "<a.txt>\n<space name.txt>\n"
+  },
+  {
+    "name": "noglob_does_not_expand",
+    "files": {
+      "a.txt": ""
+    },
+    "code": "set -f; printf '%s\\n' *.txt",
+    "stdout": "*.txt\n"
+  },
+  {
+    "name": "temporary_environment_and_argument_order",
+    "code": "export X=outer; X=inner sh -c 'printf \"%s:%s\\n\" \"$X\" \"$1\"' sh \"$X\"; printf '%s\\n' \"$X\"",
+    "stdout": "inner:outer\nouter\n"
+  },
+  {
+    "name": "subshell_state_isolation",
+    "code": "x=outer; (x=inner; cd /; printf '%s\\n' \"$x\"); printf '%s\\n' \"$x\"",
+    "stdout": "inner\nouter\n"
+  },
+  {
+    "name": "function_return_and_positional_restore",
+    "code": "set -- outer; f() { printf '%s\\n' \"$1\"; return 7; printf unreachable; }; f inner; printf '%s:%s\\n' \"$?\" \"$1\"",
+    "stdout": "inner\n7:outer\n"
+  },
+  {
+    "name": "source_return_stays_inside_file",
+    "files": {
+      "source.sh": "export FROM_SOURCE=loaded\nreturn 7\nprintf unreachable\n"
+    },
+    "code": ". ./source.sh; printf '%s:%s\\n' \"$FROM_SOURCE\" \"$?\"; printf caller",
+    "stdout": "loaded:7\ncaller"
+  },
+  {
+    "name": "source_inside_function_returns_to_function",
+    "files": {
+      "source.sh": "return 3\n"
+    },
+    "code": "f() { . ./source.sh; printf 'source:%s\\n' \"$?\"; return 4; }; f; printf 'function:%s\\n' \"$?\"",
+    "stdout": "source:3\nfunction:4\n"
+  },
+  {
+    "name": "source_exit_still_exits_shell",
+    "files": {
+      "source.sh": "exit 6\n"
+    },
+    "code": ". ./source.sh; printf unreachable",
+    "stdout": "",
+    "status": 6
+  },
+  {
+    "name": "loop_break_and_continue",
+    "code": "for x in a skip b stop c; do case $x in skip) continue;; stop) break;; esac; printf '%s\\n' \"$x\"; done",
+    "stdout": "a\nb\n"
+  },
+  {
+    "name": "while_arithmetic_and_conditions",
+    "code": "x=0; while [ \"$x\" -lt 3 ]; do printf '%s\\n' \"$x\"; x=$((x+1)); done",
+    "stdout": "0\n1\n2\n"
+  },
+  {
+    "name": "until_loop",
+    "code": "x=0; until [ \"$x\" -eq 2 ]; do x=$((x+1)); done; printf '%s' \"$x\"",
+    "stdout": "2"
+  },
+  {
+    "name": "and_or_prevent_side_effects",
+    "code": "false && touch wrong; true || touch wrong; false || printf recovered; true && printf done",
+    "stdout": "recovereddone",
+    "absent": [
+      "wrong"
+    ]
+  },
+  {
+    "name": "errexit_stops_commands",
+    "code": "set -e; false; touch wrong",
+    "stdout": "",
+    "status": 1,
+    "absent": [
+      "wrong"
+    ]
+  },
+  {
+    "name": "errexit_tested_commands_recover",
+    "code": "set -e; if false; then touch wrong; fi; false || printf recovered; printf done",
+    "stdout": "recovereddone",
+    "absent": [
+      "wrong"
+    ]
+  },
+  {
+    "name": "pipeline_last_status",
+    "code": "false | true; printf '%s:' \"$?\"; true | false; printf '%s' \"$?\"",
+    "stdout": "0:1"
+  },
+  {
+    "name": "pipeline_larger_than_pipe_capacity",
+    "code": "head -c 262144 /dev/zero | wc -c | tr -d '[:space:]'",
+    "stdout": "262144"
+  },
+  {
+    "name": "pipeline_early_consumer_exit",
+    "code": "yes yes | head -n 1",
+    "stdout": "yes\n"
+  },
+  {
+    "name": "large_command_substitution",
+    "code": "x=$(head -c 131072 /dev/zero | tr '\\000' x); printf '%s' \"${#x}\"",
+    "stdout": "131072"
+  },
+  {
+    "name": "substitution_status_and_newlines",
+    "code": "x=$(printf 'a\\n\\n'); printf '<%s>\\n' \"$x\"; x=$(exit 9); printf '%s\\n' \"$?\"",
+    "stdout": "<a>\n9\n"
+  },
+  {
+    "name": "redirection_descriptor_order",
+    "code": "sh -c 'printf out; printf err >&2' > combined 2>&1; cat combined; sh -c 'printf out; printf err >&2' 2>&1 > separate; cat separate; printf visible",
+    "stdout": "outerrerroutvisible",
+    "artifacts": {
+      "combined": "outerr",
+      "separate": "out"
+    }
+  },
+  {
+    "name": "append_and_input_redirection",
+    "files": {
+      "input": "one\ntwo\n"
+    },
+    "code": "cat < input > output; printf three >> output; cat output",
+    "stdout": "one\ntwo\nthree",
+    "artifacts": {
+      "output": "one\ntwo\nthree"
+    }
+  },
+  {
+    "name": "here_document_expansion_boundary",
+    "code": "x=value\ncat <<END\n$x\nEND\ncat <<'END'\n$x\nEND\n",
+    "stdout": "value\n$x\n"
+  },
+  {
+    "name": "failed_redirection_does_not_execute",
+    "code": "touch wrong > missing/output",
+    "stdout": "",
+    "status": "nonzero",
+    "stderr": "nonempty",
+    "absent": [
+      "wrong"
+    ]
+  },
+  {
+    "name": "missing_executable_status_and_recovery",
+    "code": "bosh_nonexistent_command_8234; printf '%s:alive' \"$?\"",
+    "stdout": "127:alive",
+    "stderr": "nonempty"
+  },
+  {
+    "name": "nonexecutable_status_and_recovery",
+    "files": {
+      "not-executable": "#!/bin/sh\nprintf wrong\n"
+    },
+    "code": "./not-executable; printf '%s:alive' \"$?\"",
+    "stdout": "126:alive",
+    "stderr": "nonempty"
+  },
+  {
+    "name": "background_wait",
+    "code": "sh -c 'exit 7' & wait \"$!\"; printf '%s:alive' \"$?\"",
+    "stdout": "7:alive"
+  },
+  {
+    "name": "exec_never_returns",
+    "code": "exec sh -c 'printf replaced; exit 8'; touch wrong",
+    "stdout": "replaced",
+    "status": 8,
+    "absent": [
+      "wrong"
+    ]
+  },
+  {
+    "name": "oversized_external_argument_fails_explicitly",
+    "code": "x=$(head -c 131072 /dev/zero | tr '\\000' x); /usr/bin/printf '%s' \"$x\"",
+    "stdout": "",
+    "stderr": "nonempty",
+    "status": 126
+  }
+]

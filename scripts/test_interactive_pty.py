@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 
-BINARY = str(Path(__file__).resolve().parents[1] / 'target/debug/bosh')
+BINARY = str(Path(os.environ.get('BOSH_BIN', Path(__file__).resolve().parents[1] / 'target/debug/bosh')).resolve())
 
 
 class Session:

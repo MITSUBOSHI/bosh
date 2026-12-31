@@ -302,7 +302,12 @@ impl Shell {
         let old = std::mem::replace(&mut self.source, path.to_string_lossy().into_owned());
         let result = self.run(&text);
         self.source = old;
-        result
+        if let Flow::Return(code) = self.flow {
+            self.flow = Flow::None;
+            Ok(code)
+        } else {
+            result
+        }
     }
     fn inspect_env(&mut self, args: &[String]) -> Result<i32> {
         match args.get(1).map(String::as_str) {

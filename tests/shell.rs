@@ -16,6 +16,11 @@ fn stdout(code: &str, expected: &str) {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
+    assert!(
+        out.stderr.is_empty(),
+        "unexpected stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
 }
 #[test]
@@ -178,6 +183,7 @@ fn zsh_arrays_and_conditions_differential() {
             String::from_utf8_lossy(&actual.stderr)
         );
         assert_eq!(actual.stdout, reference.stdout, "{code}");
+        assert_eq!(actual.stderr, reference.stderr, "{code}");
     }
 }
 #[test]

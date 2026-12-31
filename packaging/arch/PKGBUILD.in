@@ -25,10 +25,9 @@ build() {
 
 check() {
     cd "$srcdir/bosh-$pkgver"
-    cargo test --locked --offline
-    python3 scripts/test_pty.py
-    python3 scripts/test_plugins_pty.py
-    python3 scripts/test_interactive_pty.py
+    timeout 120s cargo test --locked --offline
+    timeout 120s cargo test --release --locked --offline
+    sh scripts/check-behavior.sh "$PWD/target/release/bosh"
 }
 
 package() {

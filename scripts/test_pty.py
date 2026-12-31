@@ -8,7 +8,7 @@ import signal
 import time
 import tempfile
 
-binary = str(pathlib.Path(__file__).resolve().parents[1] / 'target/debug/bosh')
+binary = str(pathlib.Path(os.environ.get('BOSH_BIN', pathlib.Path(__file__).resolve().parents[1] / 'target/debug/bosh')).resolve())
 pid, fd = pty.fork()
 if pid == 0:
     os.execve(binary, [binary, '-i'], {'PATH': '/usr/bin:/bin', 'HOME': '/tmp', 'TERM': 'xterm'})
@@ -52,9 +52,23 @@ try:
             time.sleep(0.01)
         assert marker.exists()
         read_until(b'bosh$ ')
+    with tempfile.TemporaryDirectory(prefix='bosh-redirect-') as directory:
+        result = pathlib.Path(directory) / 'result'
+        os.write(fd, f'pwd > {directory}/missing/output\n'.encode())
+        assert b'bosh: ' in read_until(b'bosh$ ')
+        os.write(fd, f'printf recovered > {result}\n'.encode())
+        read_until(b'bosh$ ')
+        assert result.read_text() == 'recovered'
     os.write(fd, b'exit\n')
-    _, status = os.waitpid(pid, 0)
-    assert os.WIFEXITED(status)
+    deadline = time.monotonic() + 5
+    while True:
+        child, status = os.waitpid(pid, os.WNOHANG)
+        if child:
+            assert os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0
+            break
+        if time.monotonic() > deadline:
+            raise AssertionError('shell did not exit')
+        time.sleep(.01)
     print('OK: Ctrl-C, Ctrl-Z, bg, fg, terminal recovery, bracketed paste')
 finally:
     try:
