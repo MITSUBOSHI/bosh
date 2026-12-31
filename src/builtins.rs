@@ -128,25 +128,36 @@ impl Shell {
             }
             "read" => self.read(args),
             "wait" => {
-                let pids = if args.len() == 1 {
+                let operands = if args.get(1).is_some_and(|arg| arg == "--") {
+                    &args[2..]
+                } else {
+                    &args[1..]
+                };
+                let all = operands.is_empty();
+                let pids = if all {
                     std::mem::take(&mut self.jobs)
                         .into_iter()
                         .flat_map(|j| j.pids)
                         .collect::<Vec<_>>()
                 } else {
-                    let parsed = args[1..]
+                    let parsed = operands
                         .iter()
                         .map(|s| s.parse::<i32>())
                         .collect::<std::result::Result<Vec<_>, _>>();
                     match parsed {
-                        Ok(pids) if pids.iter().all(|pid| *pid > 0) => pids,
-                        _ => return Some(Err("invalid wait operand".into())),
+                        Ok(pids) if pids.iter().all(|pid| *pid >= 0) => pids,
+                        _ => {
+                            diagnostic!("bosh: invalid wait operand");
+                            return Some(Ok(1));
+                        }
                     }
                 };
                 let mut code = 0;
                 for pid in pids {
-                    if pid <= 0 {
-                        return Some(Err("invalid job pid".into()));
+                    if !all && !self.jobs.iter().any(|job| job.pids.contains(&pid)) {
+                        diagnostic!("bosh: wait: pid is not a child of this shell");
+                        code = 127;
+                        continue;
                     }
                     code = system::wait(pid);
                     for j in &mut self.jobs {
@@ -154,7 +165,7 @@ impl Shell {
                     }
                 }
                 self.jobs.retain(|j| !j.pids.is_empty());
-                Ok(code)
+                Ok(if all { 0 } else { code })
             }
             "jobs" | "fg" | "bg" => self.job_control(args),
             _ => return None,

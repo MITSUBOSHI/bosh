@@ -229,5 +229,33 @@
     "stdout": "",
     "status": "nonzero",
     "stderr": "nonempty"
+  },
+  {
+    "name": "wait_error_can_be_handled",
+    "code": "wait invalid || printf recovered",
+    "stdout": "recovered",
+    "stderr": "nonempty"
+  },
+  {
+    "name": "wait_all_discards_child_failure",
+    "code": "sh -c 'exit 7' & wait; printf '%s' \"$?\"",
+    "stdout": "0"
+  },
+  {
+    "name": "wait_zero_is_unknown_child",
+    "code": "wait 0",
+    "stdout": "",
+    "status": 127,
+    "stderr": "nonempty"
+  },
+  {
+    "name": "wait_separator_and_child_status",
+    "code": "sh -c 'exit 7' & p=$!; wait -- \"$p\"; printf '%s' \"$?\"",
+    "stdout": "7"
+  },
+  {
+    "name": "parameter_removal_boundaries",
+    "code": "v=abc; printf '<%s><%s><%s><%s>\\n' \"${v#*}\" \"${v##*}\" \"${v%*}\" \"${v%%*}\"; v=; printf '<%s>\\n' \"${v#*}\"; set -- a.txt; printf '%s' \"${1%.txt}\"",
+    "stdout": "<abc><><abc><>\n<>\na"
   }
 ]
