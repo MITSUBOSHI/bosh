@@ -63,3 +63,7 @@ Test function availability, provenance, duplicate/cyclic loads, initialization f
 `bosh --init-plugin /absolute/path/to/init.bosh -i` loads one v1 plugin before the first prompt. Only this exact invocation form is supported; it cannot be combined with `-c` or a script argument. The plugin uses the same validation and provenance tracking as `bosh-plugin load`. Initialization failure aborts startup rather than opening a partially configured prompt. A top-level `exit` exits with its requested status. Registered prompt hooks run after successful initialization.
 
 There is still no implicit startup-file search: plain `bosh -i`, scripts, and `-c` retain their previous behavior. The caller chooses a trusted file explicitly. This supports the dotfiles `bosh-session` launcher without interpreting `.zshrc`, loading zsh plugins, or treating `ENV` as implemented POSIX startup behavior. The option does not sandbox configuration code or roll back its external effects.
+
+## File trust checks (0.1.1)
+
+Before execution, the opened plugin must be a regular file owned by the current user or root, with no group/other write bits. The final canonical path component is opened without following symlinks; initial symlink aliases are resolved as before. Insecure files are rejected without changing their permissions. These checks do not establish that the code is benign or sandbox its effects. Review plugin contents before explicitly loading them.

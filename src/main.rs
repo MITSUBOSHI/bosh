@@ -2,7 +2,7 @@ macro_rules! outputln {
     ($($arg:tt)*) => { crate::system::print(1, format_args!($($arg)*), true) };
 }
 macro_rules! diagnostic {
-    ($($arg:tt)*) => { crate::system::print(2, format_args!($($arg)*), true) };
+    ($($arg:tt)*) => { crate::system::print(2, format_args!("{}", crate::terminal::safe(&format!($($arg)*))), true) };
 }
 mod builtins;
 mod direnv;
@@ -155,4 +155,32 @@ fn read_stdin() -> String {
         std::process::exit(2);
     }
     text
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    #[test]
+    fn untrusted_text_is_escaped() {
+        if std::env::var_os("BOSH_DIAGNOSTIC_TEST_CHILD").is_some() {
+            diagnostic!(
+                "bosh: {}",
+                "\u{1b}]52;c;data\u{7}\u{61c}\u{200e}\u{200f}\u{202e}\u{2066}"
+            );
+            return;
+        }
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "diagnostic_tests::untrusted_text_is_escaped",
+                "--nocapture",
+            ])
+            .env("BOSH_DIAGNOSTIC_TEST_CHILD", "1")
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        assert_eq!(
+            String::from_utf8(result.stderr).unwrap(),
+            "bosh: \\u{1b}]52;c;data\\u{7}\\u{61c}\\u{200e}\\u{200f}\\u{202e}\\u{2066}\n"
+        );
+    }
 }

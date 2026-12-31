@@ -1,6 +1,6 @@
 # bosh
 
-A shell written in Rust for everyday use in a personal terminal. POSIX.1-2024 compatibility is a mandatory goal; `[[ ... ]]` and arrays follow zsh's default behavior. bosh also explains where environment variables came from and which configuration files direnv loaded.
+A secure, simple shell by design, written in Rust. bosh minimizes implicit execution, makes trust explicit, and keeps daily interaction understandable. Security is an engineering goal, not a sandbox guarantee. POSIX.1-2024 compatibility is a mandatory goal; `[[ ... ]]` and arrays follow zsh's default behavior. bosh also explains where environment variables came from and which configuration files direnv loaded.
 
 **This is a development version.** Basic operations work, but full POSIX conformance and the required zsh extensions are incomplete. Read the [implementation status](docs/implementation-status.md) before considering a switch to your default shell.
 
@@ -19,16 +19,16 @@ bosh evaluates commands itself and starts external programs directly. It does no
 
 ## Install
 
-The installed command is `bosh-shell`, avoiding a collision with Debian's unrelated `bosh`. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.1.0).
+The installed command is `bosh-shell`, avoiding a collision with Debian's unrelated `bosh`. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.1.1).
 
 ```sh
 # Ubuntu 24.04, x86_64: download the .deb and SHA256SUMS from the release first
 sha256sum --ignore-missing --check SHA256SUMS
-sudo apt install ./bosh-shell_0.1.0-1_amd64.deb
+sudo apt install ./bosh-shell_0.1.1-1_amd64.deb
 
 # Arch Linux, x86_64: download the .pkg.tar.zst and SHA256SUMS first
 sha256sum --ignore-missing --check SHA256SUMS
-sudo pacman -U ./bosh-shell-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./bosh-shell-0.1.1-1-x86_64.pkg.tar.zst
 
 # macOS: experimental source build, native runtime validation pending
 brew install MITSUBOSHI/tap/bosh-shell
@@ -107,6 +107,8 @@ python3 scripts/test_plugins_pty.py
 ```
 
 Line editing, completion, and in-memory history use rustyline. Command history is not automatically written to disk. Input beginning with a space is also excluded from in-memory history.
+
+See [the threat model](docs/decisions/0008-secure-simple-shell.md) for implemented defenses and remaining work.
 
 See [the documentation](docs/README.md) for the design and implementation plan, and [the security policy](docs/security.md) for protections and limitations. Project documentation is maintained in English.
 

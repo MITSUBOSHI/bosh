@@ -197,17 +197,18 @@ bosh-bind Enter empty:listing
         assert not (repo / 'nope').exists()
     finally:
         a.close()
-    # A slow git executable must not hold the prompt indefinitely.
+    # Rendering must not execute a PATH-provided git helper.
     bin_dir = home / 'bin'
     bin_dir.mkdir()
     git = bin_dir / 'git'
-    git.write_text('#!/bin/sh\nsleep 30\n')
+    git.write_text('#!/bin/sh\nprintf invoked > git-was-executed\nprintf forged-branch\n')
     git.chmod(0o755)
     started = time.monotonic()
     a = Session(home, plugin, repo, {'PATH': f'{bin_dir}:/usr/bin:/bin'})
     try:
-        a.read(b'||0> ', timeout=2)
+        a.read(b'|theme-test|0> ', timeout=2)
+        assert not (repo / 'git-was-executed').exists()
         assert time.monotonic() - started < 2
     finally:
         a.close()
-print('OK: widgets, no implicit execution, prefix search, concurrent sessions, private multiline history, prompt status/Git/escaping/timeout')
+print('OK: widgets, no implicit execution, prefix search, concurrent sessions, private multiline history, prompt status/Git/escaping/no-helper-execution')

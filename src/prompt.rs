@@ -1,9 +1,5 @@
 use crate::shell::Shell;
-use std::{
-    io::{Read, Seek, SeekFrom},
-    process::{Command, Stdio},
-    time::{Duration, Instant},
-};
+use std::{fs::OpenOptions, io::Read, os::unix::fs::OpenOptionsExt, path::Path};
 
 #[derive(Clone)]
 pub struct PromptConfig {
@@ -20,17 +16,7 @@ impl Default for PromptConfig {
         }
     }
 }
-pub fn safe(text: &str) -> String {
-    text.chars()
-        .flat_map(|c| {
-            if c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
-                c.escape_default().collect::<Vec<_>>()
-            } else {
-                vec![c]
-            }
-        })
-        .collect()
-}
+pub use crate::terminal::safe;
 pub fn validate(template: &str) -> Result<(), String> {
     if template.len() > 4096 {
         return Err("prompt template exceeds size limit".into());
@@ -70,7 +56,7 @@ impl PromptConfig {
             &self.format
         };
         let branch = if template.contains("{git}") {
-            git_branch(shell)
+            git_branch()
         } else {
             String::new()
         };
@@ -121,58 +107,95 @@ impl PromptConfig {
         (plain, colored)
     }
 }
-fn git_branch(shell: &Shell) -> String {
-    let Ok(mut output) = crate::system::anonymous_file() else {
-        return String::new();
-    };
-    let Ok(stdout) = output.try_clone() else {
-        return String::new();
-    };
-    use std::os::unix::process::CommandExt;
-    let mut command = Command::new("git");
-    command
-        .args(["--no-optional-locks", "rev-parse", "--abbrev-ref", "HEAD"])
-        .env_clear()
-        .envs(shell.env.exports())
-        .stdin(Stdio::null())
-        .stdout(stdout)
-        .stderr(Stdio::null())
-        .process_group(0);
-    crate::system::prepare_command(&mut command);
-    let Ok(mut child) = command.spawn() else {
-        return String::new();
-    };
-    let start = Instant::now();
-    let success = loop {
-        if start.elapsed() > Duration::from_millis(150)
-            || output.metadata().is_ok_and(|m| m.len() > 4096)
-        {
-            crate::system::terminate_group(child.id() as i32);
-            let _ = child.wait();
-            break false;
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => break status.success(),
-            Ok(None) => std::thread::sleep(Duration::from_millis(5)),
-            Err(_) => {
-                crate::system::terminate_group(child.id() as i32);
-                let _ = child.wait();
-                break false;
-            }
-        }
-    };
-    if !success || output.seek(SeekFrom::Start(0)).is_err() {
-        return String::new();
+fn metadata_text(path: &Path) -> Option<String> {
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC | libc::O_NOFOLLOW)
+        .open(path)
+        .ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.len() > 4096 {
+        return None;
     }
     let mut text = String::new();
-    if output.take(4097).read_to_string(&mut text).is_err() || text.len() > 4096 {
-        return String::new();
+    file.take(4097).read_to_string(&mut text).ok()?;
+    (text.len() <= 4096).then_some(text)
+}
+fn git_branch() -> String {
+    std::env::current_dir()
+        .ok()
+        .map(|path| git_branch_at(&path))
+        .unwrap_or_default()
+}
+fn git_branch_at(start: &Path) -> String {
+    for parent in start.ancestors().take(64) {
+        let entry = parent.join(".git");
+        let Ok(meta) = std::fs::symlink_metadata(&entry) else {
+            continue;
+        };
+        let directory = if meta.is_dir() {
+            entry
+        } else if meta.is_file() {
+            let Some(text) = metadata_text(&entry) else {
+                return String::new();
+            };
+            let Some(path) = text.trim_end_matches(['\r', '\n']).strip_prefix("gitdir: ") else {
+                return String::new();
+            };
+            if path.is_empty() || path.contains(['\n', '\r', '\0']) {
+                return String::new();
+            }
+            parent.join(path)
+        } else {
+            return String::new();
+        };
+        let Some(head) = metadata_text(&directory.join("HEAD")) else {
+            return String::new();
+        };
+        let head = head.trim_end_matches(['\r', '\n']);
+        if let Some(branch) = head.strip_prefix("ref: refs/heads/") {
+            return branch.to_owned();
+        }
+        return if matches!(head.len(), 40 | 64) && head.bytes().all(|b| b.is_ascii_hexdigit()) {
+            "HEAD".into()
+        } else {
+            String::new()
+        };
     }
-    text.trim_end_matches('\n').into()
+    String::new()
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn git_metadata_handles_worktrees_detached_and_untrusted_files() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("bosh-git-metadata-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let repo = root.join("repo");
+        let git = repo.join(".git");
+        fs::create_dir_all(&git).unwrap();
+        fs::create_dir(repo.join("nested")).unwrap();
+        fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        assert_eq!(git_branch_at(&repo.join("nested")), "main");
+        fs::write(git.join("HEAD"), "a".repeat(40)).unwrap();
+        assert_eq!(git_branch_at(&repo), "HEAD");
+        fs::write(git.join("HEAD"), "private-content").unwrap();
+        assert_eq!(git_branch_at(&repo), "");
+        fs::write(git.join("HEAD"), "x".repeat(4097)).unwrap();
+        assert_eq!(git_branch_at(&repo), "");
+        fs::remove_file(git.join("HEAD")).unwrap();
+        std::os::unix::fs::symlink("missing", git.join("HEAD")).unwrap();
+        assert_eq!(git_branch_at(&repo), "");
+        fs::remove_file(git.join("HEAD")).unwrap();
+        fs::write(git.join("HEAD"), "ref: refs/heads/worktree\n").unwrap();
+        let worktree = root.join("worktree");
+        fs::create_dir(&worktree).unwrap();
+        fs::write(worktree.join(".git"), "gitdir: ../repo/.git\n").unwrap();
+        assert_eq!(git_branch_at(&worktree), "worktree");
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn prompt_data_is_never_reexpanded_or_emitted_as_control_codes() {
         let output = render("{user} {cwd} {status}", |name| match name {

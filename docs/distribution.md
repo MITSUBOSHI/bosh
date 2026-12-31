@@ -82,14 +82,14 @@ After reviewing the experimental-package limitations, users can install the gene
 
 ```sh
 # Debian / Ubuntu
-sudo apt install ./bosh-shell_0.1.0-1_amd64.deb
+sudo apt install ./bosh-shell_0.1.1-1_amd64.deb
 # Arch Linux
-sudo pacman -U ./bosh-shell-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./bosh-shell-0.1.1-1-x86_64.pkg.tar.zst
 # Run as a child shell
 bosh-shell
 ```
 
-The same filenames are used by the v0.1.0 experimental release; download assets and SHA256SUMS from its GitHub release page and verify the checksums before installing. `apt install bosh-shell` without a file path will not work until an APT repository is published and configured. No AUR package is registered yet.
+The same filenames are used by the v0.1.1 experimental release; download assets and SHA256SUMS from its GitHub release page and verify the checksums before installing. `apt install bosh-shell` without a file path will not work until an APT repository is published and configured. No AUR package is registered yet.
 
 ## Verification record
 

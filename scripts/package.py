@@ -121,7 +121,7 @@ def arch(output):
     version = manifest()['version']
     output.mkdir(parents=True, exist_ok=True)
     archive = output / f'bosh-{version}.tar.gz'
-    paths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'README.md', 'CHANGELOG.md', 'src', 'tests',
+    paths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'src', 'tests',
              'scripts', 'packaging', 'docs', 'examples', 'integration']
     paths += [p.name for p in license_files()]
     with archive.open('wb') as raw:

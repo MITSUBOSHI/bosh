@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
 permissions:
   contents: read
 concurrency:
@@ -25,6 +27,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends zsh direnv tmux
           rustup toolchain install "$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')" --profile minimal --component rustfmt --component clippy
+      - name: Audit locked dependencies
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --deny warnings
       - name: Check and test
         run: |
           cargo fmt --check

@@ -7,7 +7,7 @@ use crate::{
 use std::{
     fs,
     io::{Read, Seek, SeekFrom},
-    os::unix::process::CommandExt,
+    os::unix::{fs::OpenOptionsExt, process::CommandExt},
     path::PathBuf,
     process::{Command, Stdio},
     time::{Duration, Instant},
@@ -152,7 +152,11 @@ impl Shell {
             .and_then(|i| i.checked_sub(1))
             .ok_or("file ID required")?;
         let file = self.env_files.get(index).ok_or("unknown file ID")?;
-        let opened = fs::File::open(&file.path).map_err(io_error)?;
+        let opened = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC)
+            .open(&file.path)
+            .map_err(io_error)?;
         let meta = opened.metadata().map_err(io_error)?;
         if !meta.is_file() || meta.len() > 1024 * 1024 {
             return Err("expected regular file up to 1 MiB".into());
@@ -166,6 +170,9 @@ impl Shell {
             .take(1024 * 1024 + 1)
             .read_to_string(&mut text)
             .map_err(io_error)?;
+        if text.len() > 1024 * 1024 {
+            return Err("file grew beyond 1 MiB; not displayed".into());
+        }
         for line in text.split_inclusive('\n') {
             let line = line.strip_suffix('\n').unwrap_or(line);
             outputln!("{}", crate::builtins::safe(line));

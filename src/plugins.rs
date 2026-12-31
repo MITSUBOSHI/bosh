@@ -3,7 +3,11 @@ use crate::{
     syntax::{self, Result},
 };
 use std::{
-    collections::BTreeSet, fs::OpenOptions, io::Read, os::unix::fs::OpenOptionsExt, path::PathBuf,
+    collections::BTreeSet,
+    fs::OpenOptions,
+    io::Read,
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
+    path::PathBuf,
 };
 
 #[derive(Clone, Default)]
@@ -39,15 +43,17 @@ impl Shell {
         let source = path.to_str().ok_or("plugin path must be UTF-8")?.to_owned();
         let file = OpenOptions::new()
             .read(true)
-            .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC)
+            .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC | libc::O_NOFOLLOW)
             .open(&path)
             .map_err(|_| "cannot open plugin")?;
-        if !file
-            .metadata()
-            .map_err(|_| "cannot inspect plugin")?
-            .is_file()
-        {
+        let metadata = file.metadata().map_err(|_| "cannot inspect plugin")?;
+        if !metadata.is_file() {
             return Err("plugin must be a regular file".into());
+        }
+        if metadata.mode() & 0o022 != 0
+            || ![0, unsafe { libc::geteuid() }].contains(&metadata.uid())
+        {
+            return Err("unsafe plugin ownership or permissions".into());
         }
         let mut text = String::new();
         file.take(1024 * 1024 + 1)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 — 2026-12-31 (experimental)
+
+- Make secure, simple operation the primary design goal, with an explicit threat model and release gates.
+- Render Git prompt metadata without executing Git or PATH helpers. Worktrees and detached HEAD remain supported; bare repositories and Git environment overrides are not interpreted by the prompt.
+- Reject plugins writable by other users or owned by an unrelated non-root user; existing files may need deliberate permission correction before loading.
+- Reject FIFO/device inputs in environment file display without blocking; reject files that grow beyond the display limit.
+- Escape shell-generated diagnostics, add security regression cases, and gate CI on RustSec dependency audits.
+- Add private security reporting guidance. No sandbox or independent security certification is claimed.
+
 ## 0.1.0 — 2026-12-31 (experimental)
 
 - Initial experimental shell with POSIX-oriented parsing/execution, zsh-style conditions/arrays, environment provenance and explicit direnv synchronization.
