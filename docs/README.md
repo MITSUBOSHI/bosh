@@ -23,4 +23,6 @@ See the [implementation status](implementation-status.md) for verified behavior 
 11. [Linux distribution](distribution.md): Debian/Ubuntu and Arch packaging, names, CI, and release prerequisites.
 12. [Linux packaging decision](decisions/0004-linux-packaging.md): shared payload and explicit publication boundaries.
 
+13. [Licensing policy requirements](licensing-policy.md): workplace use, commercial productization restrictions, and unresolved distribution permissions; not an adopted license.
+
 Design documents include proposals that have not been implemented. Consult the implementation status for currently available behavior.
