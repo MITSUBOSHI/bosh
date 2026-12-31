@@ -7,5 +7,6 @@ Homepage: https://github.com/MITSUBOSHI/bosh
 
 Package: bosh-shell
 Architecture: any
+Conflicts: bosh
 Description: experimental Rust shell with environment provenance
  POSIX compatibility and zsh-style extensions are under development.

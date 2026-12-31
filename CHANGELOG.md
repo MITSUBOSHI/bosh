@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Install the executable as `bosh`, retaining `bosh-shell` as a compatibility link and package name. Declare Debian/Arch conflicts with the unrelated `bosh` package.
+
 - Add a right-aligned prompt and failure-only status token; restore tilde-path and function Tab completion with directory filtering for cd.
 
 - Support login-shell invocation with -l/--login or login argv[0], bosh-specific startup profiles and --noprofile recovery.

@@ -46,6 +46,7 @@ jobs:
           python3 scripts/homebrew.py --archive "$archive" --url "file://$archive" --output "$tap/Formula/bosh-shell.rb"
           brew install --build-from-source mitsuboshi/ci/bosh-shell
           brew test mitsuboshi/ci/bosh-shell
-          bosh-shell -c 'printf installed'
+          bosh -c 'printf installed'
           brew uninstall bosh-shell
           test ! -e "$(brew --prefix)/bin/bosh-shell"
+          test ! -e "$(brew --prefix)/bin/bosh"

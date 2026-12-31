@@ -4,14 +4,15 @@ Date: 2026-12-31. Status: experimental direct downloads and Homebrew tap; offici
 
 ## Names and scope
 
-The project remains bosh. Distribution packages and the installed executable use `bosh-shell`, because Debian already ships an unrelated `bosh` at `/usr/bin/bosh`. Never overwrite it, claim `Provides: bosh`, or replace `/bin/sh`. Source builds still produce `target/release/bosh`.
+Development packages install the executable as `bosh`, with `bosh-shell` as a relative compatibility symlink. The package and Homebrew formula remain named `bosh-shell`. Debian and Arch packages declare a conflict with the unrelated `bosh` package; never force-overwrite another package, claim `Provides: bosh`, or replace `/bin/sh`. Source builds produce `target/release/bosh`. Published v0.1.1 packages and the current tap still install only `bosh-shell`; their installation examples below remain valid until the next release.
 
 Initial package validation targets x86_64 Linux: Debian 12, Ubuntu 24.04, and Arch rolling. Other architectures require native build and execution tests before advertising support. Build Debian binaries inside the oldest supported Debian runtime and derive shared-library dependencies with dpkg-shlibdeps; do not package an Arch-built binary as a broadly compatible Debian binary.
 
 ## Shared payload
 
-- `/usr/bin/bosh-shell`: executable.
-- `/usr/share/man/man1/bosh-shell.1.gz`: command manual.
+- `/usr/bin/bosh`: executable.
+- `/usr/bin/bosh-shell`: compatibility symlink to `bosh`.
+- `/usr/share/man/man1/bosh.1.gz`: command manual.
 - `/usr/share/doc/bosh-shell/`: README and English design/status documentation.
 - `/usr/share/bosh-shell/`: explicit direnv helper and example plugins.
 - `/usr/share/licenses/bosh-shell/`: project license and dependency notices.

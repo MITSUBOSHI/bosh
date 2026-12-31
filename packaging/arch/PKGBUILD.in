@@ -1,4 +1,5 @@
 pkgname=bosh-shell
+conflicts=('bosh')
 pkgver=@VERSION@
 pkgrel=1
 pkgdesc='Experimental Rust shell with environment provenance and zsh-style extensions'

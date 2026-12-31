@@ -13,11 +13,12 @@ RUN rustup toolchain install "$(python -c 'import tomllib; print(tomllib.load(op
 USER root
 RUN before=$(sha256sum /etc/shells) \
     && pacman -U --noconfirm /work/dist/arch/bosh-shell-*.pkg.tar.zst \
-    && bosh-shell --version \
-    && test "$(bosh-shell -c 'printf installed')" = installed \
-    && bosh-shell -c 'bosh-plugin load /usr/share/bosh-shell/examples/plugins/project.plugin.bosh; project_info' \
+    && bosh --version \
+    && test "$(bosh -c 'printf installed')" = installed \
+    && bosh -c 'bosh-plugin load /usr/share/bosh-shell/examples/plugins/project.plugin.bosh; project_info' \
     && pacman -U --noconfirm /work/dist/arch/bosh-shell-*.pkg.tar.zst \
     && pacman -R --noconfirm bosh-shell \
+    && test ! -e /usr/bin/bosh \
     && test ! -e /usr/bin/bosh-shell \
     && test "$(sha256sum /etc/shells)" = "$before" \
     && mkdir /out \

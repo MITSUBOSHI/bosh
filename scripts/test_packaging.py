@@ -13,14 +13,17 @@ spec.loader.exec_module(packaging)
 
 
 class PackagingTests(unittest.TestCase):
-    def test_staged_layout_preserves_existing_shell_names(self):
+    def test_staged_layout_installs_bosh_and_legacy_alias(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'payload'
             packaging.stage(packaging.ROOT / 'target/release/bosh', root)
             self.assertTrue((root / 'usr/bin/bosh-shell').stat().st_mode & 0o111)
-            self.assertFalse((root / 'usr/bin/bosh').exists())
+            self.assertTrue((root / 'usr/bin/bosh').stat().st_mode & 0o111)
+            self.assertTrue((root / 'usr/bin/bosh-shell').is_symlink())
+            self.assertEqual((root / 'usr/bin/bosh-shell').readlink(), Path('bosh'))
+            self.assertFalse((root / 'bin/sh').exists())
             self.assertFalse((root / 'etc').exists())
-            for item in ('usr/share/man/man1/bosh-shell.1.gz',
+            for item in ('usr/share/man/man1/bosh.1.gz',
                          'usr/share/doc/bosh-shell/copyright',
                          'usr/share/bosh-shell/integration/direnv.bash',
                          'usr/share/bosh-shell/examples/plugins/project.plugin.bosh',
@@ -48,6 +51,7 @@ class PackagingTests(unittest.TestCase):
             recipe = (output / 'PKGBUILD').read_text()
             self.assertIn(hashlib.sha256(first).hexdigest(), recipe)
             self.assertNotIn('SKIP', recipe)
+            self.assertIn("conflicts=('bosh')", recipe)
             self.assertNotIn('@VERSION@', recipe)
             self.assertIn("license=('LicenseRef-bosh-use-restricted')", recipe)
             with tarfile.open(archive) as tar:

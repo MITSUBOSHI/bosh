@@ -1,24 +1,26 @@
-.TH BOSH-SHELL 1 "2026-12-31" "bosh" "User Commands"
+.TH BOSH 1 "2026-12-31" "bosh" "User Commands"
 .SH NAME
-bosh-shell \- experimental Rust shell with environment provenance
+bosh \- experimental Rust shell with environment provenance
 .SH SYNOPSIS
-.B bosh-shell
+.B bosh
 .RI [ script " [arguments...]]"
 .br
-.B bosh-shell -c
+.B bosh -c
 .I command
 .RI [ name " [arguments...]]"
 .br
-.B bosh-shell
+.B bosh
 .RB [ -i " | " -s ]
 .br
-.B bosh-shell --init-plugin
+.B bosh --init-plugin
 .I path
 .B -i
 .SH DESCRIPTION
 bosh targets POSIX.1-2024 with zsh-style arrays and conditional expressions.
 Compatibility is incomplete. Use it as a child shell while evaluating it.
-The distribution executable is named bosh-shell to avoid an unrelated bosh package.
+The executable is bosh; the package is bosh-shell.
+The old bosh-shell command remains a compatibility link.
+Packages cannot coexist with an unrelated package owning the same executable path.
 .SH EXTENSIONS
 .B bosh-env
 provides environment provenance and explicit direnv synchronization.

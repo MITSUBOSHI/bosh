@@ -53,16 +53,17 @@ def stage(binary, dest):
     if dest in (Path('/'), ROOT) or (dest.exists() and (not dest.is_dir() or any(dest.iterdir()))):
         raise ValueError('staging destination must be an empty directory, never / or the source root')
     dest.mkdir(parents=True, exist_ok=True)
-    copy(binary, dest / 'usr/bin/bosh-shell', 0o755)
+    copy(binary, dest / 'usr/bin/bosh', 0o755)
+    (dest / 'usr/bin/bosh-shell').symlink_to('bosh')
     doc = dest / 'usr/share/doc/bosh-shell'
     copy(ROOT / 'README.md', doc / 'README.md')
     shutil.copytree(ROOT / 'docs', doc / 'docs')
     share = dest / 'usr/share/bosh-shell'
     copy(ROOT / 'integration/direnv.bash', share / 'integration/direnv.bash')
     shutil.copytree(ROOT / 'examples/plugins', share / 'examples/plugins')
-    manual = dest / 'usr/share/man/man1/bosh-shell.1.gz'
+    manual = dest / 'usr/share/man/man1/bosh.1.gz'
     manual.parent.mkdir(parents=True, exist_ok=True)
-    manual.write_bytes(gzip.compress((ROOT / 'packaging/bosh-shell.1').read_bytes(), mtime=0))
+    manual.write_bytes(gzip.compress((ROOT / 'packaging/bosh.1').read_bytes(), mtime=0))
     legal = dest / 'usr/share/licenses/bosh-shell'
     legal.mkdir(parents=True, exist_ok=True)
     for source in license_files():
@@ -98,7 +99,7 @@ def deb(binary, output):
         stage(binary, payload)
         (temp / 'debian').mkdir()
         copy(ROOT / 'packaging/debian/control', temp / 'debian/control')
-        deps = run('dpkg-shlibdeps', '-O', str(payload / 'usr/bin/bosh-shell'), cwd=temp)
+        deps = run('dpkg-shlibdeps', '-O', str(payload / 'usr/bin/bosh'), cwd=temp)
         depends = next(line.split('=', 1)[1] for line in deps.splitlines() if line.startswith('shlibs:Depends='))
         control = payload / 'DEBIAN'
         control.mkdir()
@@ -106,7 +107,7 @@ def deb(binary, output):
         (control / 'control').write_text(
             f'Package: {PACKAGE}\nVersion: {version}-1\nArchitecture: amd64\n'
             'Maintainer: MITSUBOSHI <MITSUBOSHI@users.noreply.github.com>\n'
-            'Section: shells\nPriority: optional\n'
+            'Section: shells\nPriority: optional\nConflicts: bosh\n'
             f'Depends: {depends}\nSuggests: direnv\nInstalled-Size: {(size + 1023) // 1024}\n'
             'Homepage: https://github.com/MITSUBOSHI/bosh\n'
             'Description: experimental Rust shell with environment provenance\n'

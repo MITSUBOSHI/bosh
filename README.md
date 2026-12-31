@@ -19,7 +19,7 @@ bosh evaluates commands itself and starts external programs directly. It does no
 
 ## Install
 
-The installed command is `bosh-shell`, avoiding a collision with Debian's unrelated `bosh`. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.1.1).
+Development packages install `bosh` and a `bosh-shell` compatibility link; the package name remains `bosh-shell`. Published v0.1.1 packages still use the command `bosh-shell`, as shown below. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.1.1).
 
 ```sh
 # Ubuntu 24.04, x86_64: download the .deb and SHA256SUMS from the release first
