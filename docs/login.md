@@ -1,6 +1,6 @@
 # Login-shell support (development)
 
-Available on development main after v0.1.1, not in published v0.1.1 packages.
+Available in v0.2.0 and later; not in v0.1.1 packages.
 
 ```sh
 bosh -l                 # login shell; interactive if stdin is a terminal

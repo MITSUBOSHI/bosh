@@ -52,7 +52,7 @@ fn entry() -> i32 {
     };
     if args.first().is_some_and(|s| s == "--version") {
         outputln!(
-            "bosh {} (development; POSIX conformance incomplete)",
+            "bosh {} (experimental; POSIX conformance incomplete)",
             env!("CARGO_PKG_VERSION")
         );
         return 0;

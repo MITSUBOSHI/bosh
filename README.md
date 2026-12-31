@@ -2,7 +2,7 @@
 
 A secure, simple shell by design, written in Rust. bosh minimizes implicit execution, makes trust explicit, and keeps daily interaction understandable. Security is an engineering goal, not a sandbox guarantee. POSIX.1-2024 compatibility is a mandatory goal; `[[ ... ]]` and arrays follow zsh's default behavior. bosh also explains where environment variables came from and which configuration files direnv loaded.
 
-**This is a development version.** Basic operations work, but full POSIX conformance and the required zsh extensions are incomplete. Read the [implementation status](docs/implementation-status.md) before considering a switch to your default shell.
+**This is an experimental release.** Basic operations work, but full POSIX conformance and the required zsh extensions are incomplete. Read the [implementation status](docs/implementation-status.md) before considering a switch to your default shell.
 
 ## Build and run
 
@@ -19,22 +19,22 @@ bosh evaluates commands itself and starts external programs directly. It does no
 
 ## Install
 
-Development packages install `bosh` and a `bosh-shell` compatibility link; the package name remains `bosh-shell`. Published v0.1.1 packages still use the command `bosh-shell`, as shown below. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.1.1).
+Version 0.2.0 installs `bosh` and a `bosh-shell` compatibility link; the package name remains `bosh-shell`. It cannot coexist with an unrelated package that owns the `bosh` executable. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.2.0).
 
 ```sh
 # Ubuntu 24.04, x86_64: download the .deb and SHA256SUMS from the release first
 sha256sum --ignore-missing --check SHA256SUMS
-sudo apt install ./bosh-shell_0.1.1-1_amd64.deb
+sudo apt install ./bosh-shell_0.2.0-1_amd64.deb
 
 # Arch Linux, x86_64: download the .pkg.tar.zst and SHA256SUMS first
 sha256sum --ignore-missing --check SHA256SUMS
-sudo pacman -U ./bosh-shell-0.1.1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./bosh-shell-0.2.0-1-x86_64.pkg.tar.zst
 
 # macOS: experimental source build, native runtime validation pending
 brew install MITSUBOSHI/tap/bosh-shell
 
 # Run as a child shell
-bosh-shell
+bosh
 ```
 
 Homebrew downloads the checksummed source and pinned Rust toolchain; a prebuilt macOS bottle is not provided yet. No package changes your login shell or `/etc/shells`. There is no APT repository or AUR listing yet, so plain `apt install bosh-shell` and `yay -S bosh-shell` are not supported install routes.
@@ -122,4 +122,4 @@ Run `python3 scripts/test_interactive_pty.py` after `cargo test --locked` to ver
 
 ## Command-scoped API keys (development)
 
-Use `bosh-credential` profiles to reference private files or 1Password items and supply values only when a fixed command starts. Wrap Codex or another CLI in a function without exporting keys into the parent shell. See [credential profiles](docs/credentials.md) for setup, formats, and trust boundaries. This feature is newer than the v0.1.1 downloads.
+Use `bosh-credential` profiles to reference private files or 1Password items and supply values only when a fixed command starts. Wrap Codex or another CLI in a function without exporting keys into the parent shell. See [credential profiles](docs/credentials.md) for setup, formats, and trust boundaries. Available since v0.2.0.

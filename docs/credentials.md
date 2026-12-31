@@ -1,6 +1,6 @@
 # Command-scoped credentials
 
-Available on development main after v0.1.1. This feature is not included in the v0.1.1 release downloads.
+Available since v0.2.0. This feature is not included in v0.1.1 downloads.
 
 bosh can remember where a key lives and supply it when a command starts. Store references in a private JSON profile, then explicitly invoke that profile. Nothing is discovered or unlocked when changing directories. No values are exported into the parent shell, cached, or copied into bosh's environment history.
 

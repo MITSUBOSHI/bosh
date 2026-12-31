@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2027-01-01 (experimental)
 
 - Add getopts with clustered options, attached/separate arguments, OPTIND reset, explicit operands and silent/loud errors.
 
