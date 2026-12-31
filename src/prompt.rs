@@ -102,7 +102,7 @@ impl PromptConfig {
                 if shell.status == 0 {
                     String::new()
                 } else {
-                    format!(" [{}]", shell.status)
+                    format!(" [exit: {}]", shell.status)
                 }
             }
             _ => unreachable!(),

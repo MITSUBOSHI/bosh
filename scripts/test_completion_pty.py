@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix='bosh-completion-') as directory:
         os.write(fd, ("printf 'LITERAL:%s\\n' " + str(home) + "/literal*\t\n").encode())
         read(('LITERAL:' + str(home / 'literal*name') + '\r\n').encode(), ready=True)
         os.write(fd, b'false\n')
-        read(b'PROMPT [1]> ')
+        read(b'PROMPT [exit: 1]> ')
         os.write(fd, b'cd\n')
         read(b' ' * 70 + b'~')
         fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 40, 0, 0))
