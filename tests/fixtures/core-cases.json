@@ -334,5 +334,10 @@
     "code": "getopts a opt -z; printf '%s:%s:%s' \"$opt\" \"${OPTARG-unset}\" \"$OPTIND\"",
     "stdout": "?:unset:2",
     "stderr": "nonempty"
+  },
+  {
+    "name": "umask_copy_uses_initial_mode",
+    "code": "umask 022; umask u=,g=u,o=g; umask; umask 022; umask a-x,a+X; umask",
+    "stdout": "0702\n0022\n"
   }
 ]

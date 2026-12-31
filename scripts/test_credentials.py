@@ -114,7 +114,7 @@ class Credentials(unittest.TestCase):
     def test_pipeline_background_and_empty_argument(self):
         out = self.launch("""-c 'printf "%s|%s" "$#" "$1"' name '' | /bin/cat""")
         self.assertEqual(out.stdout, b'1|', out.stderr)
-        out = self.run_shell(f"bosh-credential run {self.profile} -- -c 'exit 17' & wait")
+        out = self.run_shell(f"bosh-credential run {self.profile} -- -c 'exit 17' & wait \"$!\"")
         self.assertEqual(out.returncode, 17, out.stderr)
 
     def test_all_sources_resolve_before_execution(self):

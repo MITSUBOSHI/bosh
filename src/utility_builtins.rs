@@ -204,7 +204,8 @@ impl Shell {
 }
 
 fn symbolic_mask(text: &str, old: u32) -> Option<u32> {
-    let mut allowed = !old & 0o777;
+    let initial = !old & 0o777;
+    let mut allowed = initial;
     for clause in text.split(',') {
         let mut chars = clause.chars().peekable();
         let mut who = 0;
@@ -234,7 +235,7 @@ fn symbolic_mask(text: &str, old: u32) -> Option<u32> {
                     'w' => 0o222,
                     'x' => 0o111,
                     'X' => {
-                        if allowed & 0o111 != 0 {
+                        if initial & 0o111 != 0 {
                             0o111
                         } else {
                             0
@@ -246,7 +247,7 @@ fn symbolic_mask(text: &str, old: u32) -> Option<u32> {
                             'g' => 3,
                             _ => 0,
                         };
-                        let perm = (allowed >> shift) & 7;
+                        let perm = (initial >> shift) & 7;
                         perm * 0o111
                     }
                     '+' | '-' | '=' => break,
