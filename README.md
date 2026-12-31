@@ -112,7 +112,7 @@ See [the threat model](docs/decisions/0008-secure-simple-shell.md) for implement
 
 See [the documentation](docs/README.md) for the design and implementation plan, and [the security policy](docs/security.md) for protections and limitations. Project documentation is maintained in English.
 
-Interactive dotfiles can explicitly load a native startup plugin with `bosh --init-plugin PATH -i`. See [plugin startup](docs/plugins.md#explicit-interactive-startup). Ordinary non-login sessions do not discover startup files; [login mode](docs/login.md) adds `-l`, `--login`, login invocation names and `--noprofile` recovery.
+Interactive dotfiles can explicitly load a native startup plugin with `bosh --init-plugin PATH -i`. See [plugin startup](docs/plugins.md#explicit-interactive-startup). Interactive sessions automatically load `${XDG_CONFIG_HOME:-$HOME/.config}/bosh/init.bosh` when present; non-login scripts and `-c` do not. Use `--noprofile -i` for recovery; [login mode](docs/login.md) adds `-l`, `--login`, login invocation names and `--noprofile` recovery.
 
 ## Interactive customization
 

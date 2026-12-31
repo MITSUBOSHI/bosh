@@ -12,7 +12,7 @@ Standard `set` and `export -p` output is not redacted because compatibility requ
 
 - Reject startup when real and effective UID/GID differ.
 - Pass argument vectors and exported environment entries to external programs.
-- Ordinary non-login invocations do not discover startup files. Login mode loads only fixed bosh-specific profiles through the validated plugin loader; --noprofile provides recovery. History remains opt-in.
+- Non-login noninteractive invocations do not discover startup files. Interactive mode loads the fixed user init.bosh through the validated plugin loader, and login mode additionally loads fixed bosh-specific profiles; --noprofile provides recovery. History remains opt-in.
 - Limit environment change history to 1,024 entries without storing values.
 - Escape control characters in variable and file names in the explanation interface.
 - Reject non-UTF-8 environments and arguments without including their values in diagnostics. Full byte-string handling remains required work.

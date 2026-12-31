@@ -119,20 +119,20 @@ impl Options {
 fn optional_plugin(shell: &mut Shell, path: &Path) -> Result<i32> {
     match path.symlink_metadata() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
-        Err(_) => return Err("cannot inspect login configuration".into()),
+        Err(_) => return Err("cannot inspect startup configuration".into()),
         Ok(_) => {}
     }
     shell.plugin_command(&[
         "bosh-plugin".into(),
         "load".into(),
         path.to_str()
-            .ok_or("login configuration path must be UTF-8")?
+            .ok_or("startup configuration path must be UTF-8")?
             .into(),
     ])
 }
 
 pub fn initialize(shell: &mut Shell, options: &Options) -> Result<i32> {
-    if options.login && !options.noprofile {
+    if !options.noprofile && (options.login || (options.interactive && options.init.is_none())) {
         let xdg = shell.env.text("XDG_CONFIG_HOME");
         let home = shell.env.text("HOME");
         let root = if !xdg.is_empty() {
@@ -143,11 +143,14 @@ pub fn initialize(shell: &mut Shell, options: &Options) -> Result<i32> {
             None
         };
         if root.as_ref().is_some_and(|p| !p.is_absolute()) {
-            return Err("login configuration root must be absolute".into());
+            return Err("startup configuration root must be absolute".into());
         }
-        let mut paths = vec![PathBuf::from("/etc/bosh/login.bosh")];
-        if let Some(root) = &root {
-            paths.push(root.join("bosh/login.bosh"));
+        let mut paths = Vec::new();
+        if options.login {
+            paths.push(PathBuf::from("/etc/bosh/login.bosh"));
+            if let Some(root) = &root {
+                paths.push(root.join("bosh/login.bosh"));
+            }
         }
         if options.interactive
             && options.init.is_none()

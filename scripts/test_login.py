@@ -47,6 +47,32 @@ class Login(unittest.TestCase):
             out = self.run_bosh(flags, 'printf "%s" "$ORDER"\nexit\n')
             self.assertEqual((out.returncode, out.stdout, out.stderr), (0, 'login:init', ''))
 
+    def test_interactive_nonlogin_loads_init_once(self):
+        self.profile('init.bosh', 'printf initialized; ORDER=init')
+        out = self.run_bosh(['-i'], 'printf "%s|%s" "$ORDER" "${LOGIN_VALUE-unset}"\nexit\n')
+        self.assertEqual((out.returncode, out.stdout, out.stderr), (0, 'initializedinit|unset', ''))
+        out = self.run_bosh(['--noprofile', '-i'], 'printf "%s" "${ORDER-unset}"\nexit\n')
+        self.assertEqual((out.returncode, out.stdout), (0, 'unset'))
+        custom = self.profile('custom.bosh', 'printf custom')
+        out = self.run_bosh(['--init-plugin', str(custom), '-i'], 'exit\n')
+        self.assertEqual((out.returncode, out.stdout), (0, 'custom'))
+        for args, text in [(['-c', 'true'], ''), ([], 'true\n')]:
+            self.assertEqual(self.run_bosh(args, text).stdout, '')
+
+    def test_nonlogin_init_validation(self):
+        for code, status in [('exit 9', 9), ('return 7', 7)]:
+            self.profile('init.bosh', code)
+            out = self.run_bosh(['-i'], 'echo must-not-run\n')
+            self.assertEqual((out.returncode, out.stdout), (status, ''))
+        self.profile('init.bosh', 'echo must-not-run').chmod(0o666)
+        out = self.run_bosh(['-i'], 'echo must-not-run\n')
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(out.stdout, '')
+        (self.root / 'init.bosh').unlink()
+        self.assertEqual(self.run_bosh(['-i'], 'exit\n').returncode, 0)
+        self.env['XDG_CONFIG_HOME'] = 'relative'
+        self.assertNotEqual(self.run_bosh(['-i'], 'exit\n').returncode, 0)
+
     def test_login_argv0_and_name(self):
         out = self.run_bosh(['-i'], 'printf "%s|%s" "$ORDER" "$0"\nexit\n', '-bosh')
         self.assertEqual((out.returncode, out.stdout), (0, 'login:init|-bosh'))
@@ -127,11 +153,12 @@ class Login(unittest.TestCase):
             if child.poll() is None: child.kill()
             child.communicate()
 
-    def test_real_login_terminal(self):
+    def check_terminal(self, argv0, expected):
+        self.profile('init.bosh', 'ORDER=${ORDER}:init; bosh-prompt format "configured> "')
         pid, fd = pty.fork()
         if pid == 0:
             os.chdir(self.home)
-            os.execve(BIN, ['-bosh'], self.env)
+            os.execve(BIN, [argv0], self.env)
         def until(marker):
             data = b''
             deadline = time.monotonic() + 5
@@ -140,9 +167,9 @@ class Login(unittest.TestCase):
                 if select.select([fd], [], [], .1)[0]: data += os.read(fd, 65536)
             return data
         try:
-            until(b'bosh$ ')
+            until(b'configured> ')
             os.write(fd, b'printf "%s|%s\\n" "$ORDER" "$0"\n')
-            until(b'login:init|-bosh\r\n')
+            until(expected)
             os.write(fd, b'exit\n')
             deadline = time.monotonic() + 5
             while True:
@@ -156,6 +183,12 @@ class Login(unittest.TestCase):
             try: os.kill(pid, signal.SIGKILL)
             except ProcessLookupError: pass
             os.close(fd)
+
+    def test_real_login_terminal(self):
+        self.check_terminal('-bosh', b'login:init|-bosh\r\n')
+
+    def test_real_nonlogin_terminal(self):
+        self.check_terminal(BIN, b':init|bosh\r\n')
 
     def test_invalid_options(self):
         for args in [['-lc'], ['-cs', 'true'], ['-sc', 'true'], ['--unknown'], ['--init-plugin']]:

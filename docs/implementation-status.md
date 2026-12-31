@@ -84,4 +84,4 @@ Explicit `bosh-credential inspect/run` supports private text, top-level JSON str
 
 ## Login-shell increment (after v0.1.1)
 
-Login mode supports -l/--login, login argv[0], combined l/i/c/s flags, fixed system/user bosh plugin paths and --noprofile recovery. Interactive login loads init.bosh; ordinary non-login execution is unchanged. The earlier explicit-only startup increment is superseded for login sessions. No automatic POSIX/zsh profile loading, logout scripts or account-shell change. See [login usage](login.md).
+Login mode supports -l/--login, login argv[0], combined l/i/c/s flags, fixed system/user bosh plugin paths and --noprofile recovery. Interactive sessions, including plain terminal invocation, load init.bosh; non-login noninteractive execution is unchanged. The earlier explicit-only startup increment is superseded for interactive sessions. No automatic POSIX/zsh profile loading, logout scripts or account-shell change. See [login usage](login.md).

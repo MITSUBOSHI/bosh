@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Load validated user init.bosh for non-login interactive sessions, preserving personal settings when starting bosh directly.
+
 - Install the executable as `bosh`, retaining `bosh-shell` as a compatibility link and package name. Declare Debian/Arch conflicts with the unrelated `bosh` package.
 
 - Add a right-aligned prompt and failure-only status token; restore tilde-path and function Tab completion with directory filtering for cd.

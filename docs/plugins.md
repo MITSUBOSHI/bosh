@@ -62,7 +62,7 @@ Test function availability, provenance, duplicate/cyclic loads, initialization f
 
 `bosh --init-plugin /absolute/path/to/init.bosh -i` loads one v1 plugin before the first prompt. Only this exact invocation form is supported; it cannot be combined with `-c` or a script argument. The plugin uses the same validation and provenance tracking as `bosh-plugin load`. Initialization failure aborts startup rather than opening a partially configured prompt. A top-level `exit` exits with its requested status. Registered prompt hooks run after successful initialization.
 
-There is still no implicit startup-file search: plain `bosh -i`, scripts, and `-c` retain their previous behavior. The caller chooses a trusted file explicitly. This supports the dotfiles `bosh-session` launcher without interpreting `.zshrc`, loading zsh plugins, or treating `ENV` as implemented POSIX startup behavior. The option does not sandbox configuration code or roll back its external effects.
+In published v0.1.1, startup is explicit-only. In development builds, interactive sessions also load the fixed user init.bosh path as described below; non-login scripts and `-c` do not. An explicit initializer replaces automatic init.bosh loading. This supports the dotfiles `bosh-session` launcher without interpreting `.zshrc`, loading zsh plugins, or treating `ENV` as implemented POSIX startup behavior. The option does not sandbox configuration code or roll back its external effects.
 
 ## File trust checks (0.1.1)
 
@@ -70,4 +70,4 @@ Before execution, the opened plugin must be a regular file owned by the current 
 
 ## Login startup
 
-Development login mode also loads fixed bosh-specific plugin paths. The explicit-only startup behavior above remains the default for ordinary non-login sessions. See [login startup](login.md) for ordering and rescue options.
+Development interactive mode loads the fixed user init.bosh unless --init-plugin overrides it or --noprofile disables automatic startup. Login mode additionally loads fixed bosh-specific login profiles. Non-login noninteractive execution does not load startup files. See [login startup](login.md) for ordering and rescue options.
