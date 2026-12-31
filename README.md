@@ -17,6 +17,12 @@ cargo build --release --locked
 
 bosh evaluates commands itself and starts external programs directly. It does not delegate entire scripts to another shell. Input can also come from `-c`, a script file, or standard input.
 
+## Linux packages
+
+Packaging definitions are available for Debian/Ubuntu and Arch Linux. Distribution packages install the command as `bosh-shell` to avoid Debian's unrelated `bosh` package. They do not change your login shell or `/etc/shells`.
+
+See [Linux distribution](docs/distribution.md) for container builds, local `.deb` installation, and generated Arch PKGBUILD instructions. There is no published APT repository or AUR entry yet. License selection is required before public binary distribution.
+
 ## Inspect the environment
 
 ```sh

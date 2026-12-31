@@ -1,0 +1,9 @@
+.git
+.github
+target
+dist
+.env
+.env.*
+**/__pycache__
+*.key
+*.pem

@@ -1,0 +1,36 @@
+.TH BOSH-SHELL 1 "2026-12-31" "bosh" "User Commands"
+.SH NAME
+bosh-shell \- experimental Rust shell with environment provenance
+.SH SYNOPSIS
+.B bosh-shell
+.RI [ script " [arguments...]]"
+.br
+.B bosh-shell -c
+.I command
+.RI [ name " [arguments...]]"
+.br
+.B bosh-shell
+.RB [ -i " | " -s ]
+.SH DESCRIPTION
+bosh targets POSIX.1-2024 with zsh-style arrays and conditional expressions.
+Compatibility is incomplete. Use it as a child shell while evaluating it.
+The distribution executable is named bosh-shell to avoid an unrelated bosh package.
+.SH EXTENSIONS
+.B bosh-env
+provides environment provenance and explicit direnv synchronization.
+.br
+.B bosh-plugin load PATH
+explicitly executes a trusted local plugin.
+.br
+.B bosh-hook
+manages precmd and preexec function callbacks.
+.SH FILES
+Documentation is installed under /usr/share/doc/bosh-shell.
+Examples and the direnv helper are under /usr/share/bosh-shell.
+No startup configuration or persistent history is automatically loaded.
+.SH SECURITY
+Plugins and explicitly sourced scripts run with the current user's privileges.
+The shell is not a sandbox. Package installation does not change the login shell.
+.SH SEE ALSO
+.BR sh (1),
+.BR direnv (1)

@@ -1,0 +1,11 @@
+Source: bosh-shell
+Section: shells
+Priority: optional
+Maintainer: MITSUBOSHI <MITSUBOSHI@users.noreply.github.com>
+Standards-Version: 4.7.0
+Homepage: https://github.com/MITSUBOSHI/bosh
+
+Package: bosh-shell
+Architecture: any
+Description: experimental Rust shell with environment provenance
+ POSIX compatibility and zsh-style extensions are under development.

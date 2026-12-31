@@ -1,0 +1,52 @@
+name: Linux packages
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [debian, arch]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Build and test package in isolated distribution
+        run: docker build -f packaging/${{ matrix.distro }}/Dockerfile -t bosh-package:test .
+      - name: Extract artifacts
+        run: |
+          mkdir -p dist
+          container=$(docker create bosh-package:test)
+          trap 'docker rm "$container"' EXIT
+          docker cp "$container:/out/." dist/
+          cd dist
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - name: Verify Debian package on Ubuntu
+        if: matrix.distro == 'debian'
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" -v "$PWD/packaging:/checks:ro" ubuntu:24.04 sh -c \
+            'apt-get update -qq && sh /checks/verify-deb.sh /packages/*.deb'
+      - name: Check redistribution license
+        id: license
+        run: |
+          if find . -maxdepth 1 -type f -name 'LICENSE*' | grep -q . && grep -q '^license = ' Cargo.toml; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'No project license selected: artifacts remain build-test results only.'
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.license.outputs.ready == 'true'
+        with:
+          name: bosh-shell-${{ matrix.distro }}-x86_64
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

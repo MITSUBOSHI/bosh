@@ -20,4 +20,7 @@ See the [implementation status](implementation-status.md) for verified behavior 
 
 10. [Plugins and hooks](plugins.md): explicit local loading, interactive callbacks, lifecycle, and trust boundaries.
 
+11. [Linux distribution](distribution.md): Debian/Ubuntu and Arch packaging, names, CI, and release prerequisites.
+12. [Linux packaging decision](decisions/0004-linux-packaging.md): shared payload and explicit publication boundaries.
+
 Design documents include proposals that have not been implemented. Consult the implementation status for currently available behavior.

@@ -284,6 +284,21 @@ Dependencies: T04, T08, T10. Targets: plugin loader, hook registry, interactive 
 
 Validation: Rust integration/unit tests and `python3 scripts/test_plugins_pty.py`. This initial API excludes automatic startup activation, dependency resolution, unloading, ZLE widgets, and compdef; these require separate designs.
 
+### T24: Prepare Debian/Ubuntu and Arch distribution
+
+Dependencies: T15 for a stable release; experimental package builds may precede it.
+
+- [x] Define non-conflicting package/command names and a shared staged layout.
+- [x] Generate Debian binary packages with computed runtime dependencies.
+- [x] Generate checksummed Arch source archives and PKGBUILD metadata.
+- [x] Validate build, install, same-version reinstall, plugin example, removal, and unchanged shell configuration in containers.
+- [x] Add CI package jobs and document local installation.
+- [ ] Select the project license and audit redistribution notices before public artifact upload.
+- [ ] Validate different-version upgrades and additional architectures.
+- [ ] Publish versioned release artifacts, configure a signed HTTPS APT repository, and submit an AUR recipe through an authorized account.
+
+No automatic login-shell change or remote registry publication is included in package construction.
+
 ## Principal risks
 
 | Risk | Response |
@@ -296,4 +311,4 @@ Validation: Rust integration/unit tests and `python3 scripts/test_plugins_pty.py
 
 ## Completion criteria
 
-Meet T01–T23 acceptance criteria and all checkpoints, with no unsupported mandatory POSIX items. Document extension limits, implementation-defined choices, and runtime conditions. Record actual verification results here and in the [checklist](todo.md).
+Meet T01–T24 acceptance criteria and all checkpoints, with no unsupported mandatory POSIX items. Document extension limits, implementation-defined choices, and runtime conditions. Record actual verification results here and in the [checklist](todo.md).

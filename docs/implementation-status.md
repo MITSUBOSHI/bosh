@@ -59,3 +59,7 @@ Validation: 44 tests, fmt, Clippy, release build, and PTY tests passed. Complete
 The initial [plugin contract](plugins.md) is implemented with a runnable example. Tests cover loading, source metadata, duplicate/cyclic loads, return/failure/retry, invalid syntax and headers, UTF-8 and size limits, non-regular files, hook registration, state preservation, and non-interactive isolation. A dedicated PTY test verifies callback timing, original input arguments, status preservation, and continuation prompts. Automatic startup activation, dependency management, native extensions, and zsh-specific completion/widgets remain outside this API.
 
 Plugin increment validation: 54 Rust tests, fmt, Clippy, release build, existing PTY checks, and plugin PTY checks passed.
+
+## Linux packaging increment (2026-12-31)
+
+Debian/Ubuntu and Arch package construction is implemented for x86_64 under the non-conflicting package and executable name `bosh-shell`. Container tests cover Rust/PTY checks, package creation, installation, same-version reinstallation, plugin loading, removal, and unchanged `/etc/shells`. Three packaging tests validate layout, destination guards, and checksummed reproducible source input. See [distribution](distribution.md) for exact environments, commands, and remaining license/repository/architecture work. APT and AUR publication has not been performed.

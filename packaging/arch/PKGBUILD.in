@@ -1,0 +1,36 @@
+pkgname=bosh-shell
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Experimental Rust shell with environment provenance and zsh-style extensions'
+arch=('x86_64')
+url='https://github.com/MITSUBOSHI/bosh'
+license=('@LICENSE@')
+depends=('glibc' 'libgcc')
+makedepends=('rustup' 'python')
+checkdepends=('zsh' 'direnv')
+optdepends=('direnv: explicit project environment synchronization')
+options=('!lto' '!debug')
+source=('bosh-@VERSION@.tar.gz')
+sha256sums=('@SHA256@')
+
+prepare() {
+    cd "$srcdir/bosh-$pkgver"
+    cargo fetch --locked
+}
+
+build() {
+    cd "$srcdir/bosh-$pkgver"
+    cargo build --release --locked --offline
+}
+
+check() {
+    cd "$srcdir/bosh-$pkgver"
+    cargo test --locked --offline
+    python3 scripts/test_pty.py
+    python3 scripts/test_plugins_pty.py
+}
+
+package() {
+    cd "$srcdir/bosh-$pkgver"
+    python3 scripts/package.py stage --binary target/release/bosh --dest "$pkgdir"
+}
