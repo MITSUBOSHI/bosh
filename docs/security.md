@@ -12,7 +12,7 @@ Standard `set` and `export -p` output is not redacted because compatibility requ
 
 - Reject startup when real and effective UID/GID differ.
 - Pass argument vectors and exported environment entries to external programs.
-- Do not currently load or persist configuration and command history automatically.
+- Ordinary non-login invocations do not discover startup files. Login mode loads only fixed bosh-specific profiles through the validated plugin loader; --noprofile provides recovery. History remains opt-in.
 - Limit environment change history to 1,024 entries without storing values.
 - Escape control characters in variable and file names in the explanation interface.
 - Reject non-UTF-8 environments and arguments without including their values in diagnostics. Full byte-string handling remains required work.
@@ -46,7 +46,7 @@ Future persistent bosh configuration requires ownership and permission checks, c
 
 `bosh-plugin load PATH` explicitly executes trusted local code in the current shell. The loader checks the v1 header, UTF-8, a 1 MiB bound, and regular-file status on the opened descriptor. Nonblocking open avoids waiting for a FIFO writer. The opened plugin must be owned by the current user or root and must not be writable by group or others; the final canonical path component is opened with O_NOFOLLOW. Canonical paths prevent duplicate successful loads and detect active load cycles. These checks do not sandbox plugin code or roll back initialization side effects.
 
-Hooks accept registered function names rather than command strings. Interactive input is passed as a positional argument, not evaluated by the dispatcher. Hook failures preserve the prior status and do not stop later hooks. Explicit exec and external effects remain possible. There is no automatic download or startup discovery. See the [plugin contract](plugins.md).
+Hooks accept registered function names rather than command strings. Interactive input is passed as a positional argument, not evaluated by the dispatcher. Hook failures preserve the prior status and do not stop later hooks. Explicit exec and external effects remain possible. There is no automatic download or current-directory startup discovery; login mode uses the fixed paths documented in [login startup](login.md). See the [plugin contract](plugins.md).
 
 ## Reporting and remaining work
 

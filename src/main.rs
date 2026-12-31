@@ -15,6 +15,7 @@ mod jobs;
 mod plugins;
 mod prompt;
 mod shell;
+mod startup;
 mod syntax;
 mod system;
 mod terminal;
@@ -32,8 +33,7 @@ fn entry() -> i32 {
         diagnostic!("bosh: non-UTF-8 environment is not supported yet");
         return 2;
     }
-    let args = match std::env::args_os()
-        .skip(1)
+    let mut args = match std::env::args_os()
         .map(|s| s.into_string())
         .collect::<std::result::Result<Vec<_>, _>>()
     {
@@ -42,6 +42,11 @@ fn entry() -> i32 {
             diagnostic!("bosh: non-UTF-8 argument is not supported yet");
             return 2;
         }
+    };
+    let argv0 = if args.is_empty() {
+        String::new()
+    } else {
+        args.remove(0)
     };
     if args.first().is_some_and(|s| s == "--version") {
         outputln!(
@@ -52,103 +57,74 @@ fn entry() -> i32 {
     }
     if args.first().is_some_and(|s| s == "--help") {
         outputln!(
-            "usage: bosh [-c COMMAND [NAME [ARG...]]] | [FILE [ARG...]] | -i | --init-plugin PATH -i | -s\nDevelopment shell. No startup files or history are loaded automatically."
+            "usage: bosh [-l|--login] [--noprofile] [-i] [--init-plugin PATH] [-c COMMAND [NAME [ARG...]] | -s [ARG...] | [--] FILE [ARG...]]\nLogin mode loads bosh-specific profiles; ordinary scripts and -c do not load startup files."
         );
         return 0;
     }
-    let init_plugin = if args.first().is_some_and(|s| s == "--init-plugin") {
-        if args.len() != 3 || args[2] != "-i" {
-            diagnostic!("bosh: usage: --init-plugin PATH -i");
+    let login = argv0.starts_with('-');
+    let options = match startup::Options::parse(&args, login, io::stdin().is_terminal()) {
+        Ok(options) => options,
+        Err(error) => {
+            diagnostic!("bosh: {error}");
             return 2;
         }
-        Some(args[1].clone())
-    } else {
-        None
-    };
-    let args = if init_plugin.is_some() {
-        &args[2..]
-    } else {
-        &args[..]
     };
     let mut shell = Shell::new();
-    let input = match args.first().map(String::as_str) {
-        Some("-c") => {
-            let Some(code) = args.get(1) else {
-                diagnostic!("bosh: -c requires a command");
-                return 2;
-            };
-            if let Some(name) = args.get(2) {
-                shell.name = name.clone();
-                shell.args = args[3..].to_vec();
+    if let Some(name) = &options.name {
+        shell.name = name.clone();
+    } else if login {
+        shell.name = argv0;
+    }
+    shell.args = options.args.clone();
+    shell.interactive = options.interactive;
+    if shell.interactive {
+        system::interactive_signals();
+    }
+    match startup::initialize(&mut shell, &options) {
+        Ok(code) => {
+            if let Flow::Exit(status) = shell.flow {
+                return status;
             }
-            Some(code.clone())
-        }
-        Some("-i") => None,
-        Some("-s") => {
-            shell.args = args[1..].to_vec();
-            if io::stdin().is_terminal() {
-                None
-            } else {
-                Some(read_stdin())
+            if code != 0 {
+                return code;
             }
         }
-        Some(file) if !file.starts_with('-') => {
-            shell.name = file.into();
-            shell.source = file.into();
-            shell.args = args[1..].to_vec();
+        Err(error) => {
+            diagnostic!("bosh: startup: {error}");
+            return 2;
+        }
+    }
+    let input = match options.input {
+        startup::Input::Command(code) => Some(code),
+        startup::Input::File(file) => {
+            shell.source = file.clone();
             match std::fs::read_to_string(file) {
                 Ok(text) => Some(text),
-                Err(e) => {
-                    diagnostic!("bosh: cannot read script ({:?})", e.kind());
+                Err(error) => {
+                    diagnostic!("bosh: cannot read script ({:?})", error.kind());
                     return 126;
                 }
             }
         }
-        None => {
-            if io::stdin().is_terminal() {
-                None
-            } else {
-                Some(read_stdin())
-            }
-        }
-        _ => {
-            diagnostic!("bosh: unsupported option");
-            return 2;
-        }
+        startup::Input::Stdin if shell.interactive => None,
+        startup::Input::Stdin => Some(read_stdin()),
     };
     if let Some(text) = input {
         match shell.run(&text) {
-            Ok(c) => match shell.flow {
-                Flow::Exit(code) => code,
-                _ => c,
+            Ok(code) => match shell.flow {
+                Flow::Exit(status) => status,
+                _ => code,
             },
-            Err(e) => {
-                diagnostic!("bosh: {e}");
+            Err(error) => {
+                diagnostic!("bosh: {error}");
                 2
             }
         }
     } else {
-        shell.interactive = true;
-        system::interactive_signals();
-        if let Some(path) = init_plugin {
-            match shell.plugin_command(&["bosh-plugin".into(), "load".into(), path]) {
-                Ok(code) => {
-                    if let Flow::Exit(status) = shell.flow {
-                        return status;
-                    }
-                    if code != 0 {
-                        return code;
-                    }
-                }
-                Err(e) => {
-                    diagnostic!("bosh: startup: {e}");
-                    return 2;
-                }
-            }
-        }
         interactive::run(&mut shell)
     }
 }
+
 fn read_stdin() -> String {
     let mut text = String::new();
     if io::stdin().read_to_string(&mut text).is_err() {

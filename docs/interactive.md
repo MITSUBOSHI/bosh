@@ -4,7 +4,7 @@ Date: 2026-12-31. Status: implemented and tested on Linux x86_64.
 
 ## Design
 
-Extend rustyline's native editing rather than emulate zsh's ZLE internals. The existing explicit startup plugin is the configuration entry point. Defaults remain the existing fixed prompt and memory-only history. The dotfiles plugin explicitly enables the new features. No shell scripts or `-c` invocations automatically read or write history.
+Extend rustyline's native editing rather than emulate zsh's ZLE internals. An explicit startup plugin or the fixed [interactive login initializer](login.md) is the configuration entry point. Defaults remain the existing fixed prompt and memory-only history. The dotfiles plugin explicitly enables the new features. Ordinary non-login scripts and `-c` invocations do not automatically read or write history.
 
 ### Editor contract
 

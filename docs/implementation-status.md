@@ -23,7 +23,7 @@ These entries describe tested inputs, not exhaustive coverage of each feature's 
 
 ## Outstanding requirements
 
-POSIX work includes the complete clause matrix and corresponding tests. Aliases, trap, getopts, combined invocation options, ENV startup processing, all parameter and arithmetic operators, backslash and IFS edge cases, and non-UTF-8 byte handling are incomplete. Prefix assignments for functions and special built-ins, read, logical cd paths, and error-continuation rules need further conformance checks.
+POSIX work includes the complete clause matrix and corresponding tests. Aliases, trap, getopts, full invocation-option coverage, ENV startup processing, all parameter and arithmetic operators, backslash and IFS edge cases, and non-UTF-8 byte handling are incomplete. Prefix assignments for functions and special built-ins, read, logical cd paths, and error-continuation rules need further conformance checks.
 
 Unset and empty values are distinct. `export X` and `readonly X` preserve the unset state and list it without an assignment. Exported unset variables are omitted from child environments; assigning a value later retains the export attribute. Regression tests cover this behavior.
 
@@ -56,7 +56,7 @@ Validation: 44 tests, fmt, Clippy, release build, and PTY tests passed. Complete
 
 ## Plugin increment
 
-The initial [plugin contract](plugins.md) is implemented with a runnable example. Tests cover loading, source metadata, duplicate/cyclic loads, return/failure/retry, invalid syntax and headers, UTF-8 and size limits, non-regular files, hook registration, state preservation, and non-interactive isolation. A dedicated PTY test verifies callback timing, original input arguments, status preservation, and continuation prompts. Automatic startup activation, dependency management, native extensions, and zsh-specific completion/widgets remain outside this API.
+The initial [plugin contract](plugins.md) is implemented with a runnable example. Tests cover loading, source metadata, duplicate/cyclic loads, return/failure/retry, invalid syntax and headers, UTF-8 and size limits, non-regular files, hook registration, state preservation, and non-interactive isolation. A dedicated PTY test verifies callback timing, original input arguments, status preservation, and continuation prompts. General startup discovery, dependency management, native extensions, and zsh-specific completion/widgets remain outside this API.
 
 Plugin increment validation: 54 Rust tests, fmt, Clippy, release build, existing PTY checks, and plugin PTY checks passed.
 
@@ -81,3 +81,7 @@ Tests cover concurrent history writers, active session sharing and restart, malf
 ## Credential profiles (after v0.1.1)
 
 Explicit `bosh-credential inspect/run` supports private text, top-level JSON string and literal dotenv sources, plus delegation to an absolute 1Password CLI. Function wrappers preserve CLI argument boundaries. Secret files are read in a child, with allowlisted environment inheritance; parent variables remain unchanged. Synthetic failure tests and PTY job-control tests are included. Actual provider accounts, CLI authentication and macOS runtime integration have not been exercised. LastPass, encrypted vault files and SSH/OTP remain planned. See [usage](credentials.md).
+
+## Login-shell increment (after v0.1.1)
+
+Login mode supports -l/--login, login argv[0], combined l/i/c/s flags, fixed system/user bosh plugin paths and --noprofile recovery. Interactive login loads init.bosh; ordinary non-login execution is unchanged. The earlier explicit-only startup increment is superseded for login sessions. No automatic POSIX/zsh profile loading, logout scripts or account-shell change. See [login usage](login.md).

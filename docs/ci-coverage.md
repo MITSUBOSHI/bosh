@@ -11,6 +11,7 @@ The required `Rust checks` job checks formatting and Clippy, runs Rust tests in 
 | Ctrl-C/Z, foreground/background jobs, terminal recovery after errors, paste and continuation | `scripts/test_pty.py` and `scripts/test_plugins_pty.py` |
 | Widgets without implicit execution, concurrent private history, prompt escaping/status/Git metadata | `scripts/test_interactive_pty.py` |
 | Credential source privacy, literal parsing, argument forwarding, inheritance, provider failures, inspection and rotation | `scripts/test_credentials.py`; interactive launcher input/signals in `scripts/test_pty.py` |
+| Login flags/argv[0], profile ordering, rescue mode, stdin isolation and real login PTY | `scripts/test_login.py` |
 | Real configuration startup, paths, tmux and authorized/unauthorized direnv | Pinned dotfiles `tests/test_bosh.py`, disposable HOME |
 | Package contents and installation/removal | `scripts/test_packaging.py`, Debian/Arch container jobs, Ubuntu Debian-package verification |
 

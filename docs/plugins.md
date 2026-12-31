@@ -67,3 +67,7 @@ There is still no implicit startup-file search: plain `bosh -i`, scripts, and `-
 ## File trust checks (0.1.1)
 
 Before execution, the opened plugin must be a regular file owned by the current user or root, with no group/other write bits. The final canonical path component is opened without following symlinks; initial symlink aliases are resolved as before. Insecure files are rejected without changing their permissions. These checks do not establish that the code is benign or sandbox its effects. Review plugin contents before explicitly loading them.
+
+## Login startup
+
+Development login mode also loads fixed bosh-specific plugin paths. The explicit-only startup behavior above remains the default for ordinary non-login sessions. See [login startup](login.md) for ordering and rescue options.

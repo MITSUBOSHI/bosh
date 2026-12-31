@@ -8,6 +8,6 @@ fi
 case "$1" in /*) ;; *) echo 'binary must use an absolute path' >&2; exit 2 ;; esac
 BOSH_BIN=$1
 export BOSH_BIN
-for suite in test_core.py test_security.py test_credentials.py test_pty.py test_plugins_pty.py test_interactive_pty.py; do
+for suite in test_core.py test_security.py test_credentials.py test_login.py test_pty.py test_plugins_pty.py test_interactive_pty.py; do
     timeout 60s python3 "scripts/$suite"
 done

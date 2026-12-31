@@ -32,3 +32,5 @@ Design documents include proposals that have not been implemented. Consult the i
 - [Interactive editor, shared history, and prompts](interactive.md): native widgets and key bindings, private opt-in persistence, safe prompt themes, and validation.
 
 - [Command-scoped credentials](credentials.md): API key source references, command wrappers and 1Password delegation.
+
+- [Login-shell startup](login.md): -l/--login, login invocation names, fixed profiles and rescue mode.

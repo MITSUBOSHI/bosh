@@ -89,7 +89,7 @@ bosh-hook list
 bosh-hook remove precmd project_prompt
 ```
 
-Plugins define functions, change the environment, and register `precmd` or `preexec` hooks. Files start with `# bosh-plugin v1`. Repeated successful loads are ignored, and hooks run only during interactive input. There is no automatic download or startup loading. Plugins execute with your shell's permissions; initialization side effects are not rolled back on failure.
+Plugins define functions, change the environment, and register `precmd` or `preexec` hooks. Files start with `# bosh-plugin v1`. Repeated successful loads are ignored, and hooks run only during interactive input. There is no automatic download; [login mode](docs/login.md) loads fixed bosh-specific startup paths. Plugins execute with your shell's permissions; initialization side effects are not rolled back on failure.
 
 See the [plugin contract](docs/plugins.md) for authoring and lifecycle rules. Existing zsh plugins may need porting: this interface does not provide ZLE, compdef, autoload, or general zsh compatibility.
 
@@ -112,7 +112,7 @@ See [the threat model](docs/decisions/0008-secure-simple-shell.md) for implement
 
 See [the documentation](docs/README.md) for the design and implementation plan, and [the security policy](docs/security.md) for protections and limitations. Project documentation is maintained in English.
 
-Interactive dotfiles can explicitly load a native startup plugin with `bosh --init-plugin PATH -i`. See [plugin startup](docs/plugins.md#explicit-interactive-startup). No startup files are discovered automatically.
+Interactive dotfiles can explicitly load a native startup plugin with `bosh --init-plugin PATH -i`. See [plugin startup](docs/plugins.md#explicit-interactive-startup). Ordinary non-login sessions do not discover startup files; [login mode](docs/login.md) adds `-l`, `--login`, login invocation names and `--noprofile` recovery.
 
 ## Interactive customization
 
