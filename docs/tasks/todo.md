@@ -35,6 +35,8 @@ Status: in progress. Check an item only when its entire acceptance criteria are 
 
 - [ ] T24: Linux distribution (local package generation/validation and custom licensing implemented; release prerequisites pending)
 
+The current ordered compatibility follow-up is tracked in [daily shell gaps](daily-shell-gaps.md).
+
 ## Validation record
 
 2026-12-30: Parts of T03, T04, T06–T14, T16–T19, T21, and T22 are implemented. Rust build, unit/integration tests, and PTY tests were run. The latest implementation change passed 44 tests, fmt, Clippy, release build, and PTY checks. See the [implementation status](../implementation-status.md) for exact coverage and limitations. T01's clause matrix, T05's persistent settings, T20's full conformance verification, and T15's daily-use acceptance remain incomplete.

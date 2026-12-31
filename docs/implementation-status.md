@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated: 2026-12-30.
+Updated: 2027-01-01.
 
 A development version builds with Rust 1.101.0. POSIX compatibility, zsh-style conditions and arrays, and secure daily use remain required, but the overall acceptance criteria have not been met.
 
@@ -23,7 +23,7 @@ These entries describe tested inputs, not exhaustive coverage of each feature's 
 
 ## Outstanding requirements
 
-POSIX work includes the complete clause matrix and corresponding tests. Aliases, trap, getopts, full invocation-option coverage, ENV startup processing, all parameter and arithmetic operators, backslash and IFS edge cases, and non-UTF-8 byte handling are incomplete. Prefix assignments for functions and special built-ins, read, logical cd paths, and error-continuation rules need further conformance checks.
+POSIX work includes the complete clause matrix and corresponding tests. Aliases, trap, full invocation-option coverage, ENV startup processing, all parameter and arithmetic operators, backslash and IFS edge cases, and non-UTF-8 byte handling are incomplete. Prefix assignments for functions and special built-ins, read, logical cd paths, and error-continuation rules need further conformance checks.
 
 Unset and empty values are distinct. `export X` and `readonly X` preserve the unset state and list it without an assignment. Exported unset variables are omitted from child environments; assigning a value later retains the export attribute. Regression tests cover this behavior.
 
@@ -85,3 +85,7 @@ Explicit `bosh-credential inspect/run` supports private text, top-level JSON str
 ## Login-shell increment (after v0.1.1)
 
 Login mode supports -l/--login, login argv[0], combined l/i/c/s flags, fixed system/user bosh plugin paths and --noprofile recovery. Interactive sessions, including plain terminal invocation, load init.bosh; non-login noninteractive execution is unchanged. The earlier explicit-only startup increment is superseded for interactive sessions. No automatic POSIX/zsh profile loading, logout scripts or account-shell change. See [login usage](login.md).
+
+## Compatibility follow-up (2027-01-01)
+
+Scalar parameter prefix/suffix pattern removal and wait error/status fixes are implemented. New builtins include command lookup/bypass, umask and getopts. The ordered follow-up, acceptance scope and remaining gaps are recorded in [daily shell compatibility work](tasks/daily-shell-gaps.md). These increments do not complete T16, T18 or POSIX conformance.
