@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import tarfile
@@ -22,6 +23,19 @@ def run(*args, **kwargs):
 
 def manifest():
     return tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']
+
+
+def license_name():
+    package = manifest()
+    if 'license-file' in package:
+        path = (ROOT / package['license-file']).resolve()
+        if not path.is_relative_to(ROOT) or not path.is_file():
+            raise ValueError('custom license file must exist inside the source tree')
+        identifier = package.get('metadata', {}).get('distribution', {}).get('license', '')
+        if not re.fullmatch(r'LicenseRef-[A-Za-z0-9.-]+', identifier):
+            raise ValueError('custom license requires a distribution LicenseRef identifier')
+        return identifier
+    return package.get('license', 'LicenseRef-Proprietary')
 
 
 def license_files():
@@ -66,7 +80,7 @@ def stage(binary, dest):
             if entry.is_file() and entry.name.upper().startswith(('LICENSE', 'LICENCE', 'COPYING', 'NOTICE', 'COPYRIGHT')):
                 copy(entry, legal / 'dependencies' / f"{package['name']}-{package['version']}" / entry.name)
     (legal / 'THIRD-PARTY-NOTICES').write_text('\n'.join(notices))
-    copyright_text = 'bosh: ' + manifest().get('license', 'No redistribution license selected') + '\n\n'
+    copyright_text = 'bosh: ' + license_name() + '\n\n'
     for source in license_files():
         copyright_text += source.read_text() + '\n'
     copyright_text += (legal / 'THIRD-PARTY-NOTICES').read_text()
@@ -128,7 +142,7 @@ def arch(output):
                             tar.addfile(info, source)
     text = (ROOT / 'packaging/arch/PKGBUILD.in').read_text()
     text = text.replace('@VERSION@', version).replace('@SHA256@', hashlib.sha256(archive.read_bytes()).hexdigest())
-    text = text.replace('@LICENSE@', manifest().get('license', 'LicenseRef-Proprietary'))
+    text = text.replace('@LICENSE@', license_name())
     (output / 'PKGBUILD').write_text(text)
     print(output / 'PKGBUILD')
 
@@ -141,13 +155,18 @@ def main():
         cmd.add_argument('--binary', type=Path, required=True)
         cmd.add_argument('--dest' if name == 'stage' else '--output', type=Path, required=True)
     commands.add_parser('arch').add_argument('--output', type=Path, required=True)
+    commands.add_parser('license-check')
     args = parser.parse_args()
     if args.command == 'stage':
         stage(args.binary.resolve(), args.dest)
     elif args.command == 'deb':
         deb(args.binary.resolve(), args.output.resolve())
-    else:
+    elif args.command == 'arch':
         arch(args.output.resolve())
+    else:
+        if not license_files() or not ('license' in manifest() or 'license-file' in manifest()):
+            raise ValueError('no project license selected')
+        print(license_name())
 
 
 if __name__ == '__main__':

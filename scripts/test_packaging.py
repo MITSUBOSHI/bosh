@@ -27,6 +27,13 @@ class PackagingTests(unittest.TestCase):
                          'usr/share/licenses/bosh-shell/THIRD-PARTY-NOTICES'):
                 self.assertTrue((root / item).is_file(), item)
             self.assertTrue(list((root / 'usr/share/licenses/bosh-shell/dependencies').glob('*/*')))
+            adopted = (packaging.ROOT / 'LICENSE').read_text()
+            self.assertIn('cyberattacks or any violent purpose', adopted)
+            self.assertEqual((root / 'usr/share/licenses/bosh-shell/LICENSE').read_text(), adopted)
+            copyright_text = (root / 'usr/share/doc/bosh-shell/copyright').read_text()
+            self.assertIn('LicenseRef-bosh-use-restricted', copyright_text)
+            self.assertIn(adopted, copyright_text)
+            self.assertFalse((root / 'usr/share/licenses/bosh-shell/LICENSE-NOT-SELECTED').exists())
             with self.assertRaises(ValueError):
                 packaging.stage(packaging.ROOT / 'target/release/bosh', root)
 
@@ -42,9 +49,11 @@ class PackagingTests(unittest.TestCase):
             self.assertIn(hashlib.sha256(first).hexdigest(), recipe)
             self.assertNotIn('SKIP', recipe)
             self.assertNotIn('@VERSION@', recipe)
+            self.assertIn("license=('LicenseRef-bosh-use-restricted')", recipe)
             with tarfile.open(archive) as tar:
                 names = tar.getnames()
             self.assertTrue(any(n.endswith('/Cargo.lock') for n in names))
+            self.assertTrue(any(n.endswith('/LICENSE') for n in names))
             self.assertFalse(any('/target/' in n or '/.git/' in n or '/dist/' in n for n in names))
 
     def test_staging_rejects_root_and_source_directory(self):

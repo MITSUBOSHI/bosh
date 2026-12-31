@@ -1,6 +1,6 @@
 # ADR-0004: Separate distribution packaging from shell naming and publication
 
-Date: 2026-12-31. Status: packaging approach implemented; license selection and public package repositories pending.
+Date: 2026-12-31. Status: packaging approach implemented; custom license adopted; public package repositories pending.
 
 ## Context and decision
 
@@ -10,4 +10,4 @@ Use a shared staged payload, a Debian binary-package builder with computed libra
 
 ## Consequences
 
-Users initially install local `.deb` or `.pkg.tar.zst` artifacts. APT repository hosting/signing, AUR enrollment, and official archive acceptance are separate release operations. No license is selected implicitly. Until the owner chooses one, local artifacts carry an unlicensed warning and CI does not upload binaries. See the [distribution design](../distribution.md).
+Users initially install local `.deb` or `.pkg.tar.zst` artifacts. APT repository hosting/signing, AUR enrollment, and official archive acceptance are separate release operations. The owner subsequently selected an MIT-derived license with restrictions on cyberattack and violent uses. Packages include the full custom text and CI can upload tested artifacts. This is not standard MIT; see the [licensing policy](../licensing-policy.md). See the [distribution design](../distribution.md).

@@ -23,8 +23,8 @@ See the [implementation status](implementation-status.md) for verified behavior 
 11. [Linux distribution](distribution.md): Debian/Ubuntu and Arch packaging, names, CI, and release prerequisites.
 12. [Linux packaging decision](decisions/0004-linux-packaging.md): shared payload and explicit publication boundaries.
 
-13. [Licensing policy requirements](licensing-policy.md): workplace use, commercial productization restrictions, and unresolved distribution permissions; not an adopted license.
+13. [Licensing policy requirements](licensing-policy.md): adopted MIT-derived use restrictions, metadata, distribution implications, and historical drafts.
 
-14. [License draft and review matrix](licensing/review.md): proposed clauses, use cases, and adoption checklist; not an active license.
+14. [License draft and review matrix](licensing/review.md): superseded commercial-productization proposal, retained as never-adopted history.
 
 Design documents include proposals that have not been implemented. Consult the implementation status for currently available behavior.

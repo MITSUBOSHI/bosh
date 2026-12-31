@@ -1,5 +1,7 @@
 # bosh Source-Available License — Draft 0.1
 
+> SUPERSEDED — NEVER ADOPTED. This document records the earlier commercial-productization proposal. It is not the current license. See the [root LICENSE](../../LICENSE) and [current licensing policy](../licensing-policy.md). Statements below about no license being adopted describe the historical draft stage only.
+
 Prepared: 2026-12-31.
 
 **NOT ADOPTED — FOR REVIEW ONLY.** This document is a proposed license, not the license of bosh. It grants no rights to any current release, repository content, or contributor work. It must not be installed as LICENSE, represented as approved, or used to enable package publication. The proposed terms below become operative only if the necessary rights holders explicitly adopt a final version for identified material.

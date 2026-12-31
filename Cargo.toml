@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.101"
 publish = false
+license-file = "LICENSE"
+
+[package.metadata.distribution]
+license = "LicenseRef-bosh-use-restricted"
 
 [dependencies]
 libc = "=0.2.192"

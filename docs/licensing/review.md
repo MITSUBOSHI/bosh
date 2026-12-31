@@ -1,5 +1,7 @@
 # License draft review and use cases
 
+> SUPERSEDED — NEVER ADOPTED. This document records the earlier commercial-productization proposal. It is not the current license. See the [root LICENSE](../../LICENSE) and [current licensing policy](../licensing-policy.md). Statements below about no license being adopted describe the historical draft stage only.
+
 Date: 2026-12-31. Applies to [Draft 0.1](license-draft.md).
 
 This is an explanation of a proposed custom license, not legal advice or a current permission to use or redistribute bosh. No terms have been adopted. The draft needs owner approval and review by qualified licensing counsel before use.

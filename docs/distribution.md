@@ -24,7 +24,7 @@ Packages do not modify user startup files, `/etc/shells`, default shells, or plu
 
 CI runs Rust checks and package installation/removal inside disposable Debian and Arch containers. A separate Ubuntu container checks the Debian-built package. The host's installed packages and login shell are not modified. Workflow artifacts are test packages, not an official distribution release.
 
-The project license must be explicitly selected before redistribution. The [licensing policy requirements](licensing-policy.md) record the owner's intent to permit workplace use while restricting commercial derivative products and commercial embedding. Package redistribution exceptions still need to be defined. Until then, packaging may be tested locally with a clearly labeled unlicensed artifact; public release and AUR submission remain blocked. Dependency licenses and notices must travel with statically linked Rust code.
+The adopted [LICENSE](../LICENSE) is MIT-derived with a use restriction, identified as `LicenseRef-bosh-use-restricted`. It permits redistribution and commercial use subject to its prohibition on direct or indirect use for cyberattacks or any violent purpose. The [licensing policy](licensing-policy.md) supersedes the earlier commercial-productization proposal. Packages must include the complete custom license and dependency notices. Metadata validation is not a substitute for dependency-license and legal review.
 
 ## Release progression
 
@@ -33,7 +33,7 @@ The project license must be explicitly selected before redistribution. The [lice
 3. Attach tested artifacts and checksums to a versioned GitHub release. Never reuse a published version for changed code.
 4. Configure an HTTPS APT repository with Packages/Release metadata, signed InRelease/Release.gpg, a dedicated key, and a deb822 source using Signed-By. Document key rotation and distribution support. No production signing keys are created or stored by this change.
 5. Prepare a release-specific PKGBUILD with an immutable public source URL and checksum, regenerate `.SRCINFO`, check AUR naming/ownership, and submit through an authorized maintainer account. Local generated build inputs are not yet an AUR listing.
-6. Reassess official archive eligibility against the final license. The intended commercial restrictions exclude Debian main eligibility; other archive sections or distributions require separate review and are not promised.
+6. Reassess official archive eligibility against the final license. The adopted use restrictions exclude Debian main eligibility; other archive sections or distributions require separate review and are not promised.
 
 An independent APT repository must be registered before `apt install bosh-shell` works. AUR entries are build recipes, not an Arch official binary repository. No remote package registry is automatically published by this implementation.
 

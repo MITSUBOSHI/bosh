@@ -63,3 +63,7 @@ Plugin increment validation: 54 Rust tests, fmt, Clippy, release build, existing
 ## Linux packaging increment (2026-12-31)
 
 Debian/Ubuntu and Arch package construction is implemented for x86_64 under the non-conflicting package and executable name `bosh-shell`. Container tests cover Rust/PTY checks, package creation, installation, same-version reinstallation, plugin loading, removal, and unchanged `/etc/shells`. Three packaging tests validate layout, destination guards, and checksummed reproducible source input. See [distribution](distribution.md) for exact environments, commands, and remaining license/repository/architecture work. APT and AUR publication has not been performed.
+
+## License adoption (2026-12-31)
+
+The root LICENSE now contains MIT-derived permissions plus a direct/indirect cyberattack and violent-purpose restriction. This replaces the earlier never-adopted commercial-productization draft. Cargo references the license file, and Arch metadata uses `LicenseRef-bosh-use-restricted`. Package tests verify full license inclusion and correct identification. This is not standard MIT or OSI-approved open source, and the restriction has not received professional legal review.

@@ -293,7 +293,8 @@ Dependencies: T15 for a stable release; experimental package builds may precede 
 - [x] Generate checksummed Arch source archives and PKGBUILD metadata.
 - [x] Validate build, install, same-version reinstall, plugin example, removal, and unchanged shell configuration in containers.
 - [x] Add CI package jobs and document local installation.
-- [ ] Select the project license and audit redistribution notices before public artifact upload.
+- [x] Adopt the owner-selected MIT-derived use-restricted license and include it with a custom LicenseRef in packages.
+- [ ] Complete professional license/dependency review before a stable public release.
 - [ ] Validate different-version upgrades and additional architectures.
 - [ ] Publish versioned release artifacts, configure a signed HTTPS APT repository, and submit an AUR recipe through an authorized account.
 

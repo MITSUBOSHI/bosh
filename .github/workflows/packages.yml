@@ -37,11 +37,8 @@ jobs:
       - name: Check redistribution license
         id: license
         run: |
-          if find . -maxdepth 1 -type f -name 'LICENSE*' | grep -q . && grep -q '^license = ' Cargo.toml; then
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'No project license selected: artifacts remain build-test results only.'
-          fi
+          python3 scripts/package.py license-check
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: steps.license.outputs.ready == 'true'
         with:

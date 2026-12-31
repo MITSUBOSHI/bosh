@@ -33,7 +33,7 @@ Status: in progress. Check an item only when its entire acceptance criteria are 
 
 - [x] T23: Initial local plugin loading and interactive function hooks
 
-- [ ] T24: Linux distribution (local package generation/validation implemented; release prerequisites pending)
+- [ ] T24: Linux distribution (local package generation/validation and custom licensing implemented; release prerequisites pending)
 
 ## Validation record
 
