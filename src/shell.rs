@@ -47,6 +47,7 @@ pub struct Shell {
     pub jobs: Vec<crate::jobs::Job>,
     pub depth: usize,
     pub interactive: bool,
+    pub option_cursor: Option<(u64, usize)>,
 }
 impl Shell {
     pub fn new() -> Self {
@@ -76,6 +77,7 @@ impl Shell {
             jobs: vec![],
             depth: 0,
             interactive: false,
+            option_cursor: None,
         }
     }
     pub fn run(&mut self, text: &str) -> Result<i32> {

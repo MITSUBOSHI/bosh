@@ -28,10 +28,11 @@ pub struct Variable {
 pub struct Environment {
     pub vars: BTreeMap<String, Variable>,
     pub history: VecDeque<(String, String)>,
+    pub optind_revision: u64,
 }
 impl Environment {
     pub fn inherited() -> Self {
-        Self {
+        let mut environment = Self {
             vars: std::env::vars()
                 .map(|(k, v)| {
                     (
@@ -46,7 +47,18 @@ impl Environment {
                 })
                 .collect(),
             history: VecDeque::new(),
-        }
+            optind_revision: 0,
+        };
+        environment.vars.insert(
+            "OPTIND".into(),
+            Variable {
+                value: Value::Scalar("1".into()),
+                exported: false,
+                readonly: false,
+                source: "shell default".into(),
+            },
+        );
+        environment
     }
     pub fn get(&self, name: &str) -> Option<&Value> {
         self.vars
@@ -83,6 +95,9 @@ impl Environment {
         Ok(())
     }
     pub fn record(&mut self, name: &str, source: &str) {
+        if name == "OPTIND" {
+            self.optind_revision = self.optind_revision.wrapping_add(1);
+        }
         if self.history.len() == 1024 {
             self.history.pop_front();
         }

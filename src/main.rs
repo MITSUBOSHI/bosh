@@ -9,6 +9,7 @@ mod credentials;
 mod direnv;
 mod environment;
 mod expand;
+mod getopts;
 mod history;
 mod interactive;
 mod jobs;

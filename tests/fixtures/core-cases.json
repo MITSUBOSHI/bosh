@@ -303,5 +303,36 @@
     "name": "umask_copy_permissions",
     "code": "umask 077; umask g=u; umask; umask a+X; umask",
     "stdout": "0007\n0006\n"
+  },
+  {
+    "name": "getopts_cluster_and_arguments",
+    "code": "set -- -ab 'two words' -cvalue rest; while getopts 'ab:c:' opt; do printf '%s:%s\\n' \"$opt\" \"${OPTARG-unset}\"; done; printf 'index:%s' \"$OPTIND\"",
+    "stdout": "a:unset\nb:two words\nc:value\nindex:4"
+  },
+  {
+    "name": "getopts_reset_inside_cluster",
+    "code": "set -- -ab; getopts ab opt; printf '%s' \"$opt\"; OPTIND=1; getopts ab opt; printf '%s' \"$opt\"; getopts ab opt; printf '%s:%s' \"$opt\" \"$OPTIND\"",
+    "stdout": "aab:2"
+  },
+  {
+    "name": "getopts_silent_errors",
+    "code": "set -- -z -b; while getopts ':ab:' opt; do printf '%s:%s\\n' \"$opt\" \"$OPTARG\"; done",
+    "stdout": "?:z\n::b\n"
+  },
+  {
+    "name": "getopts_explicit_unicode_argument",
+    "code": "getopts f: opt '-f日本語'; printf '%s:%s:%s' \"$opt\" \"$OPTARG\" \"$OPTIND\"",
+    "stdout": "f:日本語:2"
+  },
+  {
+    "name": "getopts_separator",
+    "code": "set -- -a -- -b; while getopts ab opt; do printf '%s' \"$opt\"; done; printf ':%s' \"$OPTIND\"",
+    "stdout": "a:3"
+  },
+  {
+    "name": "getopts_loud_error",
+    "code": "getopts a opt -z; printf '%s:%s:%s' \"$opt\" \"${OPTARG-unset}\" \"$OPTIND\"",
+    "stdout": "?:unset:2",
+    "stderr": "nonempty"
   }
 ]

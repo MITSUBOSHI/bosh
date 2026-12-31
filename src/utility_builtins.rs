@@ -25,6 +25,7 @@ pub const NAMES: &[&str] = &[
     "jobs",
     "fg",
     "bg",
+    "getopts",
     "command",
     "umask",
     "bosh-credential",

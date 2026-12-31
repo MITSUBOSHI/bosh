@@ -56,6 +56,7 @@ impl Shell {
                     Ok(code)
                 }
             }
+            "getopts" => self.getopts_builtin(args),
             "command" => self.command_builtin(args),
             "umask" => self.umask_builtin(args),
             "cd" => self.cd(args),
