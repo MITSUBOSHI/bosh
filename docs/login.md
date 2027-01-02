@@ -1,6 +1,6 @@
 # Login-shell support (development)
 
-Available in v0.2.0 and later; not in v0.1.1 packages.
+Available in v0.2.0 and later; `~/.boshrc` loading is available in v0.2.1 and later.
 
 ```sh
 bosh -l                 # login shell; interactive if stdin is a terminal
@@ -18,8 +18,9 @@ Login mode loads these optional files in order:
 1. `/etc/bosh/login.bosh`
 2. `${XDG_CONFIG_HOME}/bosh/login.bosh`, falling back to `${HOME}/.config/bosh/login.bosh`
 3. For interactive sessions, `init.bosh` in the same user directory
+4. For interactive sessions, `$HOME/.boshrc`
 
-Non-login interactive sessions (plain `bosh` in a terminal or `bosh -i`) load only `init.bosh`.
+Non-login interactive sessions (plain `bosh` in a terminal or `bosh -i`) load `init.bosh`, then `$HOME/.boshrc`.
 
 All files use the existing plugin format, starting with `# bosh-plugin v1`. The existing dotfiles `init.bosh` can be used unchanged. A login-only file is optional, for example:
 
@@ -28,11 +29,11 @@ All files use the existing plugin format, starting with `# bosh-plugin v1`. The 
 export EDITOR=vi
 ```
 
-The user configuration root is taken from the inherited environment before startup and must be absolute. Missing automatic files are ignored. Missing HOME and XDG_CONFIG_HOME skip user files. There is no search in the current directory. Plugins must satisfy the existing loader's ownership, permission, size and parsing checks; group/world-writable files are refused. Symlink aliases are canonicalized by that loader. Startup files execute as trusted user code and their side effects are not rolled back.
+The user configuration root and HOME are taken from the inherited environment before startup and must be absolute when used. Missing automatic files are ignored. Missing HOME and XDG_CONFIG_HOME skip user files. There is no search in the current directory. Plugins must satisfy the existing loader's ownership, permission, size and parsing checks; group/world-writable files are refused. Symlink aliases are canonicalized by that loader. Startup files execute as trusted user code and their side effects are not rolled back.
 
-`--init-plugin PATH` selects an explicit interactive initializer instead of the automatic user init.bosh; login profiles still run first. `--noprofile` suppresses all automatic files, including init.bosh, but not an explicitly selected initializer. Nonzero initialization, parse/trust failures and explicit `exit` stop startup before reading command input. Successful `return` returns from the startup plugin. Plain interactive startup uses the same validated initializer as interactive login.
+`--init-plugin PATH` selects an explicit interactive initializer instead of the automatic user init.bosh and .boshrc; login profiles still run first. `--noprofile` suppresses all automatic files, including init.bosh and .boshrc, but not an explicitly selected initializer. Nonzero initialization, parse/trust failures and explicit `exit` stop startup before reading command input. Successful `return` returns from the startup plugin. Plain interactive startup uses the same validated initializer as interactive login.
 
-Non-login `-c`, scripts and piped input do not load these files. Login noninteractive execution loads login.bosh but not init.bosh. History remains off unless trusted startup code enables it.
+Non-login `-c`, scripts and piped input do not load these files. Login noninteractive execution loads login.bosh but not init.bosh or .boshrc. History remains off unless trusted startup code enables it.
 
 ## Compatibility and deployment
 

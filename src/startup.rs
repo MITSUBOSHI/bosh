@@ -138,7 +138,7 @@ pub fn initialize(shell: &mut Shell, options: &Options) -> Result<i32> {
         let root = if !xdg.is_empty() {
             Some(PathBuf::from(xdg))
         } else if !home.is_empty() {
-            Some(PathBuf::from(home).join(".config"))
+            Some(PathBuf::from(&home).join(".config"))
         } else {
             None
         };
@@ -157,6 +157,13 @@ pub fn initialize(shell: &mut Shell, options: &Options) -> Result<i32> {
             && let Some(root) = &root
         {
             paths.push(root.join("bosh/init.bosh"));
+        }
+        if options.interactive && options.init.is_none() && !home.is_empty() {
+            let home = PathBuf::from(home);
+            if !home.is_absolute() {
+                return Err("startup home must be absolute".into());
+            }
+            paths.push(home.join(".boshrc"));
         }
         for path in paths {
             let code = optional_plugin(shell, &path)?;

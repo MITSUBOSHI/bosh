@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2027-01-02 (experimental)
+
+- Load a validated `~/.boshrc` after the XDG interactive initializer. Explicit `--init-plugin` and `--noprofile` suppress automatic loading.
+
 ## 0.2.0 — 2027-01-01 (experimental)
 
 - Add getopts with clustered options, attached/separate arguments, OPTIND reset, explicit operands and silent/loud errors.

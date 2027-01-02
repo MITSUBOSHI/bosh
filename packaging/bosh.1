@@ -46,7 +46,8 @@ selects data-only prompt templates and built-in themes.
 .SH FILES
 Documentation is installed under /usr/share/doc/bosh-shell.
 Examples and the direnv helper are under /usr/share/bosh-shell.
-Interactive sessions load the user bosh/init.bosh configuration when present.
+Interactive sessions load the user bosh/init.bosh configuration, then ~/.boshrc, when present.
+Both files require a # bosh-plugin v1 header.
 Use --noprofile to skip automatic startup files. History is enabled by configuration.
 .SH SECURITY
 Plugins and explicitly sourced scripts run with the current user's privileges.

@@ -1,7 +1,7 @@
 # 0012: Shell naming and distribution identity
 
 Date: 2027-01-01
-Status: Accepted (startup-file implementation pending)
+Status: Accepted (startup-file loading implemented in v0.2.1)
 
 ## Decision
 
@@ -22,6 +22,6 @@ The intended package-manager commands are `apt install bosh-shell` and `pacman -
 
 ## Startup-file transition
 
-The agreed target interactive configuration filename is `~/.boshrc`. The current v0.2.0 loader uses `${XDG_CONFIG_HOME:-$HOME/.config}/bosh/init.bosh`; it does not yet automatically read `.boshrc`. The implementation must preserve existing startup-file compatibility, ownership and permission checks, explicit initializer selection, and `--noprofile` recovery. Decide and test precedence when both interactive configuration files exist before enabling the new path. Keep login-only profiles separate as documented in [login support](../login.md). Do not silently migrate or overwrite user files.
+The agreed target interactive configuration filename is `~/.boshrc`. Since v0.2.1, interactive sessions load `${XDG_CONFIG_HOME:-$HOME/.config}/bosh/init.bosh` first and `~/.boshrc` second when present. Both use the existing plugin ownership, permission, header, size, and syntax checks. An explicit initializer replaces both automatic files, and `--noprofile` skips them. Login-only profiles remain separate as documented in [login support](../login.md). No user files are migrated or overwritten.
 
 This decision records naming policy; it does not publish packages, rename the repository, or change the running shell.

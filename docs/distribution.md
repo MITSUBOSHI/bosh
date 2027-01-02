@@ -4,7 +4,7 @@ Date: 2026-12-31. Status: experimental direct downloads and Homebrew tap; offici
 
 ## Names and scope
 
-Version 0.2.0 packages install the executable as `bosh`, with `bosh-shell` as a relative compatibility symlink. The package and Homebrew formula remain named `bosh-shell`. Debian and Arch packages declare a conflict with the unrelated `bosh` package; never force-overwrite another package, claim `Provides: bosh`, or replace `/bin/sh`. Source builds produce `target/release/bosh`. Version 0.1.1 installed only `bosh-shell`; the compatibility link preserves that command when upgrading.
+Version 0.2.1 packages install the executable as `bosh`, with `bosh-shell` as a relative compatibility symlink. The package and Homebrew formula remain named `bosh-shell`. Debian and Arch packages declare a conflict with the unrelated `bosh` package; never force-overwrite another package, claim `Provides: bosh`, or replace `/bin/sh`. Source builds produce `target/release/bosh`. Version 0.1.1 installed only `bosh-shell`; the compatibility link preserves that command when upgrading.
 
 Initial package validation targets x86_64 Linux: Debian 12, Ubuntu 24.04, and Arch rolling. Other architectures require native build and execution tests before advertising support. Build Debian binaries inside the oldest supported Debian runtime and derive shared-library dependencies with dpkg-shlibdeps; do not package an Arch-built binary as a broadly compatible Debian binary.
 
@@ -83,14 +83,14 @@ After reviewing the experimental-package limitations, users can install the gene
 
 ```sh
 # Debian / Ubuntu
-sudo apt install ./bosh-shell_0.2.0-1_amd64.deb
+sudo apt install ./bosh-shell_0.2.1-1_amd64.deb
 # Arch Linux
-sudo pacman -U ./bosh-shell-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./bosh-shell-0.2.1-1-x86_64.pkg.tar.zst
 # Run as a child shell
 bosh
 ```
 
-The same filenames are used by the v0.2.0 experimental release; download assets and SHA256SUMS from its GitHub release page and verify the checksums before installing. `apt install bosh-shell` without a file path will not work until an APT repository is published and configured. No AUR package is registered yet.
+The v0.2.1 artifacts above must be built and tested before installation; the published v0.2.0 release retains its own filenames. Verify release downloads against SHA256SUMS before installing. `apt install bosh-shell` without a file path will not work until an APT repository is published and configured. No AUR package is registered yet.
 
 ## Verification record
 

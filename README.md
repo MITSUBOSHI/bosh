@@ -19,19 +19,19 @@ bosh evaluates commands itself and starts external programs directly. It does no
 
 ## Install
 
-Version 0.2.0 installs `bosh` and a `bosh-shell` compatibility link; the package name remains `bosh-shell`. It cannot coexist with an unrelated package that owns the `bosh` executable. Versioned experimental downloads are available from [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases/tag/v0.2.0).
+Version 0.2.1 installs `bosh` and a `bosh-shell` compatibility link; the package name remains `bosh-shell`. It cannot coexist with an unrelated package that owns the `bosh` executable. Published downloads are listed on [GitHub Releases](https://github.com/MITSUBOSHI/bosh/releases); build this version from source until its release assets are published.
 
 ```sh
-# Ubuntu 24.04, x86_64: download the .deb and SHA256SUMS from the release first
+# Ubuntu 24.04, x86_64: after v0.2.1 assets are published, download the .deb and SHA256SUMS
 sha256sum --ignore-missing --check SHA256SUMS
-sudo apt install ./bosh-shell_0.2.0-1_amd64.deb
+sudo apt install ./bosh-shell_0.2.1-1_amd64.deb
 
-# Arch Linux, x86_64: download the .pkg.tar.zst and SHA256SUMS first
+# Arch Linux, x86_64: after v0.2.1 assets are published, download the .pkg.tar.zst and SHA256SUMS
 sha256sum --ignore-missing --check SHA256SUMS
-sudo pacman -U ./bosh-shell-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./bosh-shell-0.2.1-1-x86_64.pkg.tar.zst
 
 # macOS: experimental source build, native runtime validation pending
-brew install MITSUBOSHI/tap/bosh-shell
+brew install MITSUBOSHI/tap/bosh-shell  # installs the version currently published in the tap
 
 # Run as a child shell
 bosh
@@ -112,7 +112,7 @@ See [the threat model](docs/decisions/0008-secure-simple-shell.md) for implement
 
 See [the documentation](docs/README.md) for the design and implementation plan, and [the security policy](docs/security.md) for protections and limitations. Project documentation is maintained in English.
 
-Interactive dotfiles can explicitly load a native startup plugin with `bosh --init-plugin PATH -i`. See [plugin startup](docs/plugins.md#explicit-interactive-startup). Interactive sessions automatically load `${XDG_CONFIG_HOME:-$HOME/.config}/bosh/init.bosh` when present; non-login scripts and `-c` do not. Use `--noprofile -i` for recovery; [login mode](docs/login.md) adds `-l`, `--login`, login invocation names and `--noprofile` recovery.
+Interactive dotfiles can explicitly load a native startup plugin with `bosh --init-plugin PATH -i`. See [plugin startup](docs/plugins.md#explicit-interactive-startup). Interactive sessions automatically load `${XDG_CONFIG_HOME:-$HOME/.config}/bosh/init.bosh`, then `$HOME/.boshrc`, when present. Both require a `# bosh-plugin v1` header and the plugin loader's file checks. Non-login scripts and `-c` do not load them. Use `--noprofile -i` for recovery; [login mode](docs/login.md) adds `-l`, `--login`, login invocation names and `--noprofile` recovery.
 
 ## Interactive customization
 

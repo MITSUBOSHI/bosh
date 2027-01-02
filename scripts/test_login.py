@@ -32,6 +32,12 @@ class Login(unittest.TestCase):
         p.chmod(0o600)
         return p
 
+    def boshrc(self, code):
+        p = self.home / '.boshrc'
+        p.write_text('# bosh-plugin v1\n' + code + '\n')
+        p.chmod(0o600)
+        return p
+
     def run_bosh(self, args, text='', argv0=None):
         return subprocess.run([argv0 or BIN, *args], executable=BIN,
                               input=text, text=True, env=self.env, cwd=self.home,
@@ -58,6 +64,43 @@ class Login(unittest.TestCase):
         self.assertEqual((out.returncode, out.stdout), (0, 'custom'))
         for args, text in [(['-c', 'true'], ''), ([], 'true\n')]:
             self.assertEqual(self.run_bosh(args, text).stdout, '')
+
+    def test_boshrc_order_and_isolation(self):
+        self.boshrc('ORDER=${ORDER}:boshrc')
+        for args, expected in [(['-i'], ':init:boshrc'), (['-li'], 'login:init:boshrc')]:
+            out = self.run_bosh(args, 'printf "%s" "$ORDER"\nexit\n')
+            self.assertEqual((out.returncode, out.stdout, out.stderr), (0, expected, ''))
+        for args in [['-c', 'printf "%s" "${ORDER-unset}"'], ['-lc', 'printf "%s" "$ORDER"']]:
+            out = self.run_bosh(args)
+            self.assertNotIn('boshrc', out.stdout)
+        out = self.run_bosh(['--noprofile', '-i'], 'printf "%s" "${ORDER-unset}"\nexit\n')
+        self.assertEqual((out.returncode, out.stdout), (0, 'unset'))
+        custom = self.profile('custom.bosh', 'ORDER=custom')
+        out = self.run_bosh(['--init-plugin', str(custom), '-i'], 'printf "%s" "$ORDER"\nexit\n')
+        self.assertEqual((out.returncode, out.stdout), (0, 'custom'))
+
+    def test_boshrc_validation_and_missing_home(self):
+        for code, status in [('exit 9', 9), ('return 7', 7)]:
+            self.boshrc(code)
+            out = self.run_bosh(['-i'], 'echo must-not-run\n')
+            self.assertEqual((out.returncode, out.stdout), (status, ''))
+        self.boshrc('echo must-not-run').chmod(0o666)
+        out = self.run_bosh(['-i'], 'echo must-not-run\n')
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(out.stdout, '')
+        self.boshrc('echo must-not-run').write_text('echo invalid-header\n')
+        (self.home / '.boshrc').chmod(0o600)
+        out = self.run_bosh(['-i'], 'echo must-not-run\n')
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(out.stdout, '')
+        self.env.pop('HOME')
+        out = self.run_bosh(['-i'], 'exit\n')
+        self.assertEqual(out.returncode, 0)
+        self.env['HOME'] = 'relative'
+        self.env['XDG_CONFIG_HOME'] = str(self.home / '.config')
+        out = self.run_bosh(['-i'], 'echo must-not-run\n')
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(out.stdout, '')
 
     def test_nonlogin_init_validation(self):
         for code, status in [('exit 9', 9), ('return 7', 7)]:
